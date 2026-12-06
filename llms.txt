@@ -6,6 +6,7 @@ ibyt is not C. It uses registers with names ($base, $work, ...) instead of local
 
 ## Start here
 - [AI reference: syntax and rules](AI-REFERENCE.md): the complete rules in one file
+- [Showcase] (https://github.com/AlexanderIbyt/ibyt/Showcase.txt)
 - [Quick Start](docs/quickstart.md): eight levels, from Hello World on
 - [Library](library/README.md): modules and their methods
 
