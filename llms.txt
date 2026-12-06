@@ -1,0 +1,22 @@
+# ibyt
+
+> ibyt is a low-level programming language between assembler and C. It focuses on efficiency in bits and bytes, performance and simple syntax. The compiler is written in ibyt itself and produces x86-64 programs for Linux and bare-metal boot images.
+
+ibyt is not C. It uses registers with names ($base, $work, ...) instead of local variables, `prepare` and `call` for method calls, and containers for state. Read the reference before writing code.
+
+## Start here
+- [AI reference: syntax and rules](AI-REFERENCE.md): the complete rules in one file
+- [Quick Start](docs/quickstart.md): eight levels, from Hello World on
+- [Library](library/README.md): modules and their methods
+
+## Examples
+- [Hello World](examples/hello/Main.ibyt)
+- [Terminal Tetris](examples/ibytTetris/Main.ibyt)
+
+
+## Related repositories
+- [ibytWriter](https://github.com/AlexanderIbyt/ibytWriter): write a boot image to a USB stick
+- [ibyt-vscode](https://github.com/AlexanderIbyt/ibyt-vscode): VS Code syntax support
+
+## Optional
+- [Compiler source](compiler/): the self-hosting compiler
