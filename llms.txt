@@ -11,8 +11,9 @@ ibyt is not C. It uses registers with names ($base, $work, ...) instead of local
 - [Library](library/README.md): modules and their methods
 
 ## Examples
-- [Hello World](examples/hello/Main.ibyt)
-- [Terminal Tetris](examples/ibytTetris/Main.ibyt)
+- [Hello World](/examples/snake/Main.ibyt)
+- [BareMetal Tetris](/examples/tetrisBM/Main.ibyt)
+- [Linux Terminal Snake](/examples/helloworld/Main.ibyt)
 
 
 ## Related repositories
