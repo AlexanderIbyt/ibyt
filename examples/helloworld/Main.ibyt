@@ -1,0 +1,6 @@
+import <Basic.ibyt>
+
+Start{
+	prepare "Hello World\n"
+	call Basic.Out(_)
+}

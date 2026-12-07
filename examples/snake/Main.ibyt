@@ -1,0 +1,666 @@
+// Snake - Konsolen-Spiel in ibyt (ConsoleGfx: Schattenpuffer, GetPoint, Rect, Tastatur ohne Warten)
+// Steuerung: Pfeiltasten oder W A S D, q / ESC beenden, nach dem Spielende r = neues Spiel.
+// Spielfeld = Terminal (bis 60 x 30 Punkte). Kollision mit Wand und Koerper fragt GetPoint am Zielfeld ab:
+// das Bild ist der Spielstand, es gibt keine zweite Tabelle fuer das Feld.
+
+import <Basic.ibyt>
+import <ConsoleGfx.ibyt>
+import <Sound.ibyt>
+import <Time.ibyt>
+
+// ================= EINSTELLUNGEN (hier aendern, dann neu kompilieren) =================
+private define BONUS_LIFE:     6000     // so lange bleibt das $ auf dem Feld (ms)
+private define BONUS_WAIT_MIN: 10000    // fruehestens so lange nach dem Verschwinden kommt das naechste $ (ms)
+private define BONUS_WAIT_MAX: 25000   // spaetestens (ms)
+private define WIDE_LIFE:      10000    // so lange ist der Kopf nach dem Fressen des $ drei Felder breit (ms)
+// ========================================================================================
+
+private define C_WALL: 8
+private define C_BODY: 2
+private define C_HEAD: 10
+private define C_FOOD: 9
+private define C_BONUS: 11               // das $ (gelb)
+private define RING:   4096
+
+private int64 BodyX[RING]
+private int64 BodyY[RING]
+private int64 WingX[2]                    // die beiden Fluegel des breiten Kopfes
+private int64 WingY[2]
+private int64 WingOn[2]                   // 1 = Fluegel ist gezeichnet
+
+// Spielzustand
+//   Head, Tail     Ringpuffer-Index von Kopf und Schwanz       DirX, DirY   Richtung
+//   Score, Best    Punkte, Rekord                              Delay        Pause je Schritt (ms)
+//   FoodX, FoodY   normales Futter                             NextX, NextY der naechste Kopfplatz
+//   Quit           1 = Spiel beenden
+//   Now            Zeit des aktuellen Schritts (ms, Time.Monotonic)
+//   BonusOn        1 = ein $ liegt auf dem Feld                BonusX, BonusY, BonusEnd   sein Platz und Ablaufzeit
+//   BonusPhase     Blinkphase des $ (0/1); 2 = neu, $ muss erst gezeichnet werden
+//   NextBonus      Zeit, ab der das naechste $ erscheint
+//   WideEnd        Ablaufzeit des breiten Kopfes (0 = Kopf normal)
+//   Ate            1 = in diesem Schritt wurde normales Futter gefressen (vom Kopf oder einem Fluegel)
+//   Wing           welcher Fluegel gerade bearbeitet wird
+private int64 snk{ Head, Tail, DirX, DirY, Score, Best, Delay, FoodX, FoodY, Quit, NextX, NextY, Now, BonusOn, BonusX, BonusY, BonusEnd, BonusPhase, NextBonus, WideEnd, Ate, Wing }
+
+// Fress-Ton: G1 (392 Hz) kurz, dann C2 (523 Hz) laenger = aufsteigende Quarte. Zahlen: Tone.G1 = 19, Tone.C2 = 24; Length.Sixteenth = 4, Length.Eighth = 8
+private byte EatSound[]: {19, 4, 24, 8, 0, 0}
+
+// Punkt in Farbe: $base = x, $temp = y, $work = Farbe
+prepare $base@X, $temp@Y, $work@Color
+private methode Plot(base, keep temp, keep work, index, counter, slot, item, admin){
+    $counter: $base
+
+    $base: $work
+    prepare $base
+    call ConsoleGfx.SetPointColor(=)
+
+    $base: $counter
+    prepare $base, $temp
+    call ConsoleGfx.SetPoint(=)
+}
+
+// Punkt loeschen: $base = x, $temp = y
+prepare $base@X, $temp@Y
+private methode Erase(base, keep temp, index, counter, slot, item, admin){
+    prepare $base, $temp
+    call ConsoleGfx.SetPoint(=)
+    call ConsoleGfx.ClearPoint(=)
+}
+
+// freies Feld mit mindestens einem leeren Feld Abstand zur Wand (Wand = Rand 0 und Breite-1 / Hoehe-1)
+// out: $base = x, $temp = y
+private methode FreeCell(_, focus base, focus temp, work, index, counter, slot, value, unit, item, admin){
+
+    ->Again
+        $base: 2                                  // x = Basic.Random(2, Width - 3)
+        $temp: ConsoleGfx.consoleGfxPub64.Width
+        $temp -: 3
+        prepare $base@Value, $temp
+        call Basic.Random(=)
+
+        $index: $counter@Result
+        $base: 2                                  // y = Basic.Random(2, Height - 3)
+        $temp: ConsoleGfx.consoleGfxPub64.Height
+        $temp -: 3
+        prepare $base@Value, $temp
+        call Basic.Random(=)
+
+        $temp: $counter
+        $base: $index
+        prepare $base, $temp
+        call ConsoleGfx.GetPoint(=)
+        goto_flag carry Again↑
+}
+
+// neues Futter auf ein freies Feld
+private methode PlaceFood(base, temp, work, index, counter, slot, value, unit, item, admin){
+    call FreeCell(=)
+    snk.FoodX: $base@Value
+    snk.FoodY: $temp@Other
+    $work: C_FOOD
+    prepare $base, $temp, $work
+    call Plot(=)
+}
+
+// Zeit bis zum naechsten $ auswuerfeln: snk.NextBonus = snk.Now + zufaellig
+private methode ScheduleBonus(_, base, temp, work, index, counter, slot, value, unit){
+    $base: BONUS_WAIT_MIN
+    $temp: BONUS_WAIT_MAX
+    prepare $base, $temp
+    call Basic.Random(=)
+    $work: snk.Now
+    $work +: $counter@Result
+    snk.NextBonus: $work
+}
+
+// ein $ auf ein freies Feld legen (BONUS_LIFE ms lang). Das Zeichen selbst kommt nach dem naechsten Present (Glyph).
+private methode PlaceBonus(base, temp, work, index, counter, slot, value, unit, item, admin){
+    call FreeCell(=)
+    snk.BonusX: $base@Value
+    snk.BonusY: $temp@Other
+    $work: snk.Now
+    $work +: BONUS_LIFE
+    snk.BonusEnd: $work
+    $work: C_BONUS
+    prepare $base, $temp, $work
+    call Plot(=)
+    snk.BonusOn: 1
+    snk.BonusPhase: 2
+}
+
+// Das $-Zeichen ueber den gelben Punkt schreiben (der Punkt ist 2 Zeichen breit: das $ steht links).
+// Muss nach dem Present kommen, das den Punkt zeichnet; spaetere Present-Aufrufe lassen die Zelle in Ruhe,
+// solange sie sich nicht aendert (beim Verschwinden oder Fressen wird sie neu gezeichnet und das $ ist weg).
+private methode Glyph(base, item, admin){
+    $pBase: "\e[0m\e["
+    prepare $pBase@Text
+    call Basic.Print(=)
+
+    $base: snk.BonusY
+    $base +: 1
+    prepare $base
+    call Basic.PrintInt(=)
+
+    $pBase: ";"
+    prepare $pBase@Text
+    call Basic.Print(=)
+
+    $base: snk.BonusX
+    $base *: 2
+    $base +: 1
+    prepare $base
+    call Basic.PrintInt(=)
+
+    $base: snk.BonusPhase
+    compare($base = 0) goto_true Off
+    $pBase: "H\e[38;5;11m$ \e[0m"           // gelbes $, kein Hintergrund
+    prepare $pBase@Text
+    call Basic.Print(=)
+    return
+
+    ->Off
+        $pBase: "H\e[0m  "                   // Blinkpause: Feld leer
+        prepare $pBase@Text
+        call Basic.Print(=)
+}
+
+// Der breite Kopf beginnt (oder die Zeit wird erneuert) und das $ ist weg: neues $ spaeter.
+private methode WideStart(_, base, temp, work, index, counter, slot, value, unit){
+    $work: snk.Now
+    $work +: WIDE_LIFE
+    snk.WideEnd: $work
+    snk.BonusOn: 0
+    call ScheduleBonus(=)
+}
+
+// Zeitgesteuertes: Uhr lesen, breiten Kopf ablaufen lassen, $ ablaufen lassen oder neues $ legen
+private methode Timers(base, temp, work, index, counter, slot, value, unit, item, admin){
+    call Time.Monotonic(=)
+    snk.Now: _
+
+    $unit: snk.Now
+    $value: snk.WideEnd
+    compare($value = 0) goto_true NoWide
+    compare($unit < $value) goto_true NoWide
+    snk.WideEnd: 0                                // Zeit um: Kopf wieder normal
+
+    ->NoWide
+        $value: snk.BonusOn
+        compare($value = 0) goto_true NoBonus
+        $value: snk.BonusEnd
+        compare($unit@Unit < $value) goto_true Done    // das $ ist noch da
+
+        $base: snk.BonusX                         // Zeit um: $ wegnehmen
+        $temp: snk.BonusY
+        prepare $base, $temp
+        call Erase(=)
+        snk.BonusOn: 0
+        call ScheduleBonus(=)
+        goto Done
+
+    ->NoBonus
+        $value: snk.NextBonus
+        compare($unit@Unit < $value) goto_true Done
+        call PlaceBonus(=)
+
+    ->Done
+}
+
+// alte Fluegel des breiten Kopfes loeschen
+private methode WingsOff(base, temp, work, index, counter, slot, value, item, admin){
+    $value: 0
+
+    ->Next
+        $index@Pos: $value@Count
+        $work: WingOn[$index]
+        compare($work = 0) goto_true Skip
+        $base: WingX[$index]
+        $temp: WingY[$index]
+        prepare $base, $temp
+        call Erase(=)
+        $index: $value
+        $work: 0
+        WingOn[$index]: $work@Count
+
+    ->Skip
+        $value++
+        compare($value@Value < 2) goto_true Next↑
+}
+
+// Ein Fluegel: $base = x, $temp = y, $work = Nummer (0 / 1).
+// Leeres Feld: Fluegel zeichnen. Normales Futter: fressen (snk.Ate) und zeichnen. $: breiter Kopf erneuern und zeichnen.
+// Wand oder Koerper: kein Fluegel (der Fluegel bringt die Schlange nie um).
+prepare $base@X, $temp@Y, $work@Wing
+private methode WingCell(base, temp, work, index, counter, slot, value, unit, item, admin){
+    snk.Wing: $work
+    $index: $work
+    WingX[$index]: $base
+    WingY[$index]: $temp
+    prepare $base, $temp
+    call ConsoleGfx.GetPoint(=)
+    goto_flag not_carry Place
+    compare(_ = C_FOOD) goto_true Food
+    compare(_ = C_BONUS) goto_true Bonus
+    return
+
+    ->Food
+        snk.Ate: 1
+        goto Place
+
+    ->Bonus
+        call WideStart(=)
+
+    ->Place
+        $index: snk.Wing
+        $base: WingX[$index]
+        $temp: WingY[$index]
+        $work: C_HEAD
+        prepare $base, $temp, $work
+        call Plot(=)
+        $index: snk.Wing
+        $work: 1
+        WingOn[$index]: $work@Count
+}
+
+// Fluegel links und rechts neben den neuen Kopf (nur solange der breite Kopf laeuft).
+// Richtung (DirX, DirY): die Fluegel liegen quer dazu, bei (-DirY, DirX) und (DirY, -DirX).
+private methode WingsOn(base, temp, work, index, counter, slot, value, unit, item, admin){
+    $value: snk.WideEnd
+    compare($value = 0) goto_true Done
+
+    $base: snk.NextX
+    $base -: snk.DirY
+    $temp: snk.NextY
+    $temp +: snk.DirX
+    $work: 0
+    prepare $base, $temp, $work@Count
+    call WingCell(=)
+
+    $base: snk.NextX
+    $base +: snk.DirY
+    $temp: snk.NextY
+    $temp -: snk.DirX
+    $work: 1
+    prepare $base, $temp, $work@Count
+    call WingCell(=)
+
+    ->Done
+}
+
+// Punktestand in die letzte Terminalzeile (ausserhalb des Feldes)
+private methode ShowScore(base, item, admin){
+    $pBase: "\e[0m\e["
+    prepare $pBase@Text
+    call Basic.Print(=)
+    
+    $base: ConsoleGfx.consoleGfxPub64.Height
+    $base +: 1
+    prepare $base
+    call Basic.PrintInt(=)
+    
+    $pBase: ";1H Punkte: "
+    prepare $pBase@Text
+    call Basic.Print(=)
+    
+    $base: snk.Score
+    prepare $base
+    call Basic.PrintInt(=)
+    
+    $pBase: "   Rekord: "
+    prepare $pBase@Text
+    call Basic.Print(=)
+    
+    $base: snk.Best
+    prepare $base
+    call Basic.PrintInt(=)
+    
+    $pBase: "   q = Ende  "
+    prepare $pBase@Text
+    call Basic.Print(=)
+}
+
+// Neues Spiel aufbauen
+private methode NewGame(base, temp, work, index, counter, slot, value, unit, item, admin){
+    call ConsoleGfx.ShadowOn(=)               // Schatten ungueltig: das erste Present zeichnet alles
+    
+    $base: 0
+    call ConsoleGfx.Clear(=)
+    
+    $base: C_WALL
+    prepare $base
+    call ConsoleGfx.SetPointColor(=)
+    
+    $base: 0
+    $temp: 0
+    $work: ConsoleGfx.consoleGfxPub64.Width
+    $value: ConsoleGfx.consoleGfxPub64.Height
+    prepare $base@Value, $temp@Other, $work, $value
+    call ConsoleGfx.Rect(=)
+
+    // Schlange: 3 Punkte in der Mitte, nach rechts (SetPoint veraendert index/counter/slot: Zaehler in $value, Mitte in $unit)
+    $temp: ConsoleGfx.consoleGfxPub64.Height
+    $temp /: 2
+    $unit: ConsoleGfx.consoleGfxPub64.Width
+    $unit /: 2
+    $value: 0
+    
+    ->Body
+        $base: $unit@Unit
+        $base -: 2
+        $base +: $value@Count
+        $index: $value
+        BodyX[$index]: $base
+        BodyY[$index]: $temp@Other
+        
+        $work: C_BODY
+        prepare $base, $temp, $work
+        call Plot(=)
+        
+        $value++
+        compare($value < 3) goto_true Body↑
+		
+		$index@Pos: 2
+		$base: BodyX[$index]
+		$temp: BodyY[$index]
+		$work: C_HEAD
+		prepare $base, $temp, $work
+		call Plot(=)
+		
+		snk.Head: 2
+    	snk.Tail: 0
+    	snk.DirX: 1
+    	snk.DirY: 0
+    	snk.Score: 0
+    	snk.Delay: 140
+    	snk.BonusOn: 0
+    	snk.BonusPhase: 0
+    	snk.WideEnd: 0
+    	$base: 0
+    	WingOn[0]: $base@Value
+    	WingOn[1]: $base
+    	call Time.Monotonic(=)
+    	snk.Now: _
+    	call ScheduleBonus(=)
+    	call PlaceFood(=)
+}
+
+// Tasten lesen; setzt DirX/DirY (keine Umkehr), Quit bei q / ESC
+private methode ReadKeys(base, work, item, admin){
+    ->Next
+        call ConsoleGfx.GetKey(=)
+        goto_flag not_carry Done
+        
+        compare($base@Key = 113) goto_true Q            // q
+        compare($base = 27) goto_true Q             // ESC
+        compare($base = 128) goto_true Up
+        compare($base = 119) goto_true Up           // w
+        compare($base = 129) goto_true Down
+        compare($base = 115) goto_true Down         // s
+        compare($base = 131) goto_true Left
+        compare($base = 97) goto_true Left          // a
+        compare($base = 130) goto_true Right
+        compare($base = 100) goto_true Right        // d
+        goto Next↑
+    
+    ->Q
+        snk.Quit: 1
+        goto Next↑
+    
+    ->Up
+        $work: snk.DirY
+        compare($work = 1) goto_true Next↑
+        snk.DirX: 0
+        snk.DirY: -1
+        goto Next↑
+    
+    ->Down
+        $work: snk.DirY
+        compare($work = -1) goto_true Next↑
+        snk.DirX: 0
+        snk.DirY: 1
+        goto Next↑
+    
+    ->Left
+        $work: snk.DirX
+        compare($work = 1) goto_true Next↑
+        snk.DirX: -1
+        snk.DirY: 0
+        goto Next↑
+    
+    ->Right
+        $work: snk.DirX
+        compare($work = -1) goto_true Next↑
+        snk.DirX: 1
+        snk.DirY: 0
+        goto Next↑
+    
+    ->Done
+}
+
+// Normales Futter wurde gefressen (vom Kopf oder einem Fluegel): Punkt, Rekord, schneller, Ton, neues Futter
+private methode Grow(base, temp, work, index, counter, slot, value, unit, item, admin){
+    $base: snk.Score
+    $base++
+    snk.Score: $base
+    $work: snk.Best
+    compare($base > $work) goto_true NewBest
+    goto Faster
+
+    ->NewBest
+        snk.Best: $base@Value
+
+    ->Faster
+        $base: snk.Delay
+        compare($base < 56) goto_true NoSpeed
+        $base -: 3
+        snk.Delay: $base
+
+    ->NoSpeed
+        $pBase: EatSound
+        prepare $pBase
+        call Sound.Play(=)
+        call PlaceFood(=)
+}
+
+// Ein Schritt. out: Carry = weiter, kein Carry = Spielende
+// (SetPoint veraendert index/counter/slot: nach jedem Plot/Erase werden sie neu geladen)
+// Reihenfolge: alte Fluegel weg, Uhr, Ziel pruefen, Kopf setzen, neue Fluegel, Schwanz nachziehen (oder wachsen)
+private methode Step(base, temp, work, index, counter, slot, value, unit, item, admin){
+    call WingsOff(=)
+    call Timers(=)
+    snk.Ate: 0
+
+    $index: snk.Head
+    $base: BodyX[$index]
+    $temp: BodyY[$index]
+    $base +: snk.DirX
+    $temp +: snk.DirY
+    snk.NextX: $base
+    snk.NextY: $temp
+    prepare $base, $temp
+    call ConsoleGfx.GetPoint(=)
+    goto_flag not_carry Move
+
+    compare(_ = C_FOOD) goto_true Eat
+    compare(_ = C_BONUS) goto_true Bonus
+
+    unset_carry
+    return
+
+    ->Eat
+        snk.Ate: 1
+        goto Move
+
+    ->Bonus
+        call WideStart(=)
+
+    ->Move
+        // alter Kopf wird Koerper
+        $index: snk.Head
+        $base: BodyX[$index]
+        $temp: BodyY[$index]
+        $work: C_BODY
+        prepare $base, $temp, $work
+        call Plot(=)
+
+        // neuer Kopf in den Ring
+        $index: snk.Head
+        $index++
+        $index %: RING
+        snk.Head: $index
+        $base: snk.NextX
+        $temp: snk.NextY
+        BodyX[$index]: $base
+        BodyY[$index]: $temp
+        $work: C_HEAD
+        prepare $base, $temp, $work
+        call Plot(=)
+
+        call WingsOn(=)
+
+        $value: snk.Ate
+        compare($value = 1) goto_true Fed
+
+        // Schwanz loeschen
+        $index: snk.Tail
+        $base: BodyX[$index]
+        $temp: BodyY[$index]
+        prepare $base, $temp
+        call Erase(=)
+
+        $index: snk.Tail
+        $index++
+        $index %: RING
+        snk.Tail: $index
+        set_carry
+        return
+
+    ->Fed
+        call Grow(=)
+        set_carry
+}
+
+Start{
+
+	// Init
+    call ConsoleGfx.UpdateSize(=)
+    
+    
+    // Spielfeld begrenzen und Mindestgroesse pruefen
+    $base: ConsoleGfx.consoleGfxPub64.Width
+    compare($base <= 60) goto_true WidthOk
+    ConsoleGfx.consoleGfxPub64.Width: 60
+    
+    ->WidthOk
+    	$base: ConsoleGfx.consoleGfxPub64.Height
+    	compare($base <= 30) goto_true HeightOk
+    	ConsoleGfx.consoleGfxPub64.Height: 30
+    
+    ->HeightOk
+    	$base: ConsoleGfx.consoleGfxPub64.Width
+    	compare($base < 12) goto_true TooSmall
+    	$base: ConsoleGfx.consoleGfxPub64.Height
+    	compare($base < 8) goto_true TooSmall
+
+    	Sound.soundPub32.Tempo: 180
+    	call Sound.Start(=)                       // ohne aplay bleibt das Spiel einfach stumm
+    	call ConsoleGfx.RawOn(=)
+    	goto_flag not_carry NoTerminal
+    
+    	call ConsoleGfx.CursorOff(=)
+    	call NewGame(=)
+
+    ->Loop
+        call ReadKeys(=)
+        $base: snk.Quit
+        compare($base = 1) goto_true Finish
+        call Step(=)
+        goto_flag carry Alive
+        goto Over
+    
+    ->Alive
+        call ShowScore(=)
+        $base: snk.BonusOn
+        compare($base = 0) goto_true NoGlyph
+        $base: snk.Now                             // Blinken: alle 250 ms wechseln
+        $base /: 250
+        $base %: 2
+        $work: snk.BonusPhase
+        compare($base = $work) goto_true NoGlyph
+        snk.BonusPhase: $base
+        call ConsoleGfx.Present(=)                 // Zelle ist im Schatten gelb, das $ wird darueber/davor ersetzt
+        call Glyph(=)
+
+    ->NoGlyph
+        $base: snk.Delay
+        prepare $base
+        call ConsoleGfx.Sleep(=)                  // zeigt das Bild und wartet
+        goto Loop↑
+
+    ->Over
+        call ConsoleGfx.Present(=)
+        
+        // Meldung in der Mitte (ausserhalb des Schattens; NewGame zeichnet danach alles neu)
+        $pBase: "\e[0m\e[41;1;37m\e["
+        prepare $pBase@Text
+        call Basic.Print(=)
+        
+        $base: ConsoleGfx.consoleGfxPub64.Height
+        $base /: 2
+        $base +: 1
+        prepare $base
+        call Basic.PrintInt(=)
+        
+        $pBase: ";"
+        prepare $pBase@Text
+        call Basic.Print(=)
+        
+        $base: ConsoleGfx.consoleGfxPub64.Width
+        $base -: 9
+        prepare $base
+        call Basic.PrintInt(=)
+        
+        $pBase: "H  GAME OVER - r = neu, q = Ende  \e[0m"
+        prepare $pBase@Text
+        call Basic.Print(=)
+    
+    ->Wait
+        $base: 40
+        prepare $base@Value
+        call ConsoleGfx.Sleep(=)
+        call ConsoleGfx.GetKey(=)
+        goto_flag not_carry Wait↑
+        
+        compare($base = 114) goto_true Again
+        compare($base = 113) goto_true Finish
+        compare($base = 27) goto_true Finish
+        
+        goto Wait↑
+    
+    ->Again
+        call NewGame(=)
+        goto Loop↑
+
+    ->Finish
+        call ConsoleGfx.ShadowOff(=)
+        call Sound.Stop(=)                         // wartet, bis der letzte Ton gespielt ist
+        call ConsoleGfx.RawOff(=)
+        call ConsoleGfx.CursorOn(=)
+        
+        $pBase: "\e[0m\n"
+        prepare $pBase@Text
+        call Basic.Print(=)
+        
+        return
+
+    ->NoTerminal
+        $pBase: "Snake braucht ein Terminal (stdin ist keins).\n"
+        prepare $pBase@Text
+        call Basic.Print(=)
+        return
+
+    ->TooSmall
+        $pBase: "Terminal zu klein (mindestens 24 x 9).\n"
+        prepare $pBase@Text
+        call Basic.Print(=)
+}
