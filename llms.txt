@@ -5,15 +5,15 @@
 ibyt is not C. It uses registers with names ($base, $work, ...) instead of local variables, `prepare` and `call` for method calls, and containers for state. Read the reference before writing code.
 
 ## Start here
-- [AI reference: syntax and rules](AI-REFERENCE.md): the complete rules in one file
+- [AI reference: syntax and rules](https://github.com/AlexanderIbyt/ibyt/AI-Reference-Manual.md): the complete rules in one file
 - [Showcase] (https://github.com/AlexanderIbyt/ibyt/Showcase.txt)
-- [Quick Start](docs/quickstart.md): eight levels, from Hello World on
-- [Library](library/README.md): modules and their methods
+- [Quick Start](https://github.com/AlexanderIbyt/ibyt/docs/quickstart.md): eight levels, from Hello World on
+- [Library](https://github.com/AlexanderIbyt/ibyt/library/README.md): modules and their methods
 
 ## Examples
-- [Hello World](/examples/snake/Main.ibyt)
-- [BareMetal Tetris](/examples/tetrisBM/Main.ibyt)
-- [Linux Terminal Snake](/examples/helloworld/Main.ibyt)
+- [Hello World](https://github.com/AlexanderIbyt/ibyt/examples/snake/Main.ibyt)
+- [BareMetal Tetris](https://github.com/AlexanderIbyt/ibyt/examples/tetrisBM/Main.ibyt)
+- [Linux Terminal Snake](https://github.com/AlexanderIbyt/ibyt/examples/helloworld/Main.ibyt)
 
 
 ## Related repositories
@@ -21,4 +21,4 @@ ibyt is not C. It uses registers with names ($base, $work, ...) instead of local
 - [ibyt-vscode](https://github.com/AlexanderIbyt/ibyt-vscode): VS Code syntax support
 
 ## Optional
-- [Compiler source](compiler/): the self-hosting compiler
+- [Compiler source](https://github.com/AlexanderIbyt/ibytCompiler): the self-hosting compiler
