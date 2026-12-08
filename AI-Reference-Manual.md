@@ -1,33 +1,35 @@
 # ibyt – Reference Manual for AI
 
-Status: 5 December 2026, Version 1.3 with compiler 1.41. Third test (an AI wrote a 263-line interpreter with nested brackets from this manual, no stack, 115 seconds, 7 of 7 tests passed) added: compile command and output name (2), `_` on the right of `compare` (7, trap 32), recipes 19.6 to 19.8 (command-line file, writing a file, `int64` array), traps 32 to 35, showcase section 13. Revised after two tests in which an AI wrote a mini compiler from this manual: new sections 3.2 (address or value: the `p` rule, `adr`, hidden registers in `prepare`) and 3.3 (think in registers, not in C: brackets without a stack, state across methods), facts 8 and 9, traps 28 to 31, 4.4 corrected. Since 1.41: **the compiler completes call lists itself**: if the register list at a `call`/`inline` differs from the declaration, the declaration is used and the compiler prints a note per place (`Module, line N: call Name(declared list)`; the first 10 on the screen, all in `Debug/Inferred.txt`) **and writes the declared list into your source file** (a copy of the original goes to `Debug/Backup/`; only your own modules, never the library; a call with `change_to`, a `core call` or an unclear place (two calls of one method in one line) is left alone; the directive `ibyt_no_fix` switches the writing off) – so a call can be written `call Basic.Print()` and the compiler completes it; **a methode without a list** (`methode Name{` or `methode Name()`) gets its list from the compiler too: registers the body only reads become `keep`, registers it changes stay bare, the calls inside count; `focus` is never added (write it yourself where the caller reads a result), and `asm methode`, `core methode` and a methode with asm lines are not touched. The list is written into the declaration (and then at the calls, also in a methode that is never called: its calls are checked as well); a list that you wrote and that is wrong is still an error with the right list as hint; `focus`/`keep` stay the author's duty at the declaration, `prepare` stays the programmer's duty. Lists in messages and suggestions always have the same order: `_`, then `admin, base, counter, index, item, peta, slot, temp, unit, value, work`, then `xmm2…xmm15`. **Other register-list errors are collected** (missing or wrong `prepare`, wrong declarations): one run shows up to 10 and ends with “N register-list error(s) shown”. **Texts can be as long as you need** (7, 1) – only a `define` text and names keep their limit. Since 1.37: **every method can be put in with `inline`** (6.6), `change_to` works with `inline` (6.7), a duplicate label is a compile error (7), `Debug/Warnings.txt` is deleted when a run has nothing to report (2). Since 1.38: **element chains** `element "Hi" | Console.Print | String.GetLength | Console.PrintInt` (6.8), `prepare $pReg[i]` hands over the **value** at that place and `prepare TEXTDEFINE call …` works (6.3), `$pReg: HeapName` gives the address of the heap block (10), `->Name` and `->Name->` are the same label (7), compile-time heap checks and new warnings (10, 17), `heap`/`free` and `Ram.ibyt` on bare metal and apps (16), the messages "Did you mean …" and "Correct call: …" (17), the command line `--check` and `--help Module.Method`, and exit code 1 after an error (2). Since 1.40: an `ibyt_app` program can take all RAM like an image (16). **Open points of 1.40** (compiler list): a `bit1` array element directly in a condition (`if (Cpu[5])`) is rejected although 1.34 accepted it (4.3); a chain with two `Number` elements in a method with a register list gives a false input warning (6.8); string literals are limited to 253 characters (1). Status of 27 November 2026, Version 1.2 with compiler 1.36. Since 1.36: **code blocks are checked like methods** (the `inline` list must match the declaration, the body must match its own list, a code block that uses registers needs a list; 6.6), **`change_to`** chooses the register a method works in (6.7), and the 1.35 starter-kit binary crash on compile errors is fixed. Status of 23 November 2026, Version 1.2 with compiler 1.35. Since 1.35: **power is steered by hand** (13.1): the compiler splits only the loop that has `split` in front of its bound, registers get one start value per unit with `|`, everything else runs in each unit as written; the partner is the nearest other core (directive `ibyt_power_twin` forces the hyper-thread twin); new warning `Power_NoSplit`. Status of 22 November 2026, Version 1.1 with compiler 1.34. Revised the same day after a blind test (an AI wrote a program from this manual without a compiler): new box "Six facts" below, warnings added in 3, 5, 6.2, 6.3, 7, 18. Since 1.34: the power block `power: $unit (…){ }` (13; the unit register is named explicitly, the old form `power(…){` is a compile error; it needs the directive `ibyt_power`; every register used in the block must be in its list; `power_start`/`power_end` no longer exist), the flags `overflow`, `not_overflow`, `sign`, `not_sign` (7), and register-list errors that name the registers (6.2), loops are rotated (no source change). The experimental `ibyt_no_fork` no longer exists (fork will come back later as a real language feature). Compiler 1.33 (frozen on 21 November) added: `ibyt_bounds` (2), range check of numbers (4.1, 4.2), more character escapes (1), `signed` loads (4.1, 5), shift counts from fields (4.2), larger compiler limits (2.1). Since 1.32: register labels are free (6.4); earlier: compiler 1.30 (self-hosting: the compiler is written in ibyt). Since compiler 1.3: short register names (3.1), `@Name` aliases and `_@Name` (6.4), bit operators in the one-operator expression (4.2). Language: ibyt (formerly Iron), file extension `.ibyt`.
+Status: 8 December 2026, Version 1.4 with compiler 1.45. Revised 8 December: control flow (`loop`, `if`/`else` and the `goto` family are equal tools, 7), module dependencies (2.2, fact 10), register lists are the author's choice (6.2). Status of 5 December 2026, Version 1.3 with compiler 1.41. Third test (an AI wrote a 263-line interpreter with nested brackets from this manual, no stack, 115 seconds, 7 of 7 tests passed) added: compile command and output name (2), `_` on the right of `compare` (7, trap 32), recipes 19.6 to 19.8 (command-line file, writing a file, `int64` array), traps 32 to 35, showcase section 13. Revised after two tests in which an AI wrote a mini compiler from this manual: new sections 3.2 (address or value: the `p` rule, `adr`, hidden registers in `prepare`) and 3.3 (think in registers, not in C: brackets without a stack, state across methods), facts 8 and 9, traps 28 to 31, 4.4 corrected. Since 1.41: **the compiler completes call lists itself**: if the register list at a `call`/`inline` differs from the declaration, the declaration is used and the compiler prints a note per place (`Module, line N: call Name(declared list)`; the first 10 on the screen, all in `Debug/Inferred.txt`) **and writes the declared list into your source file** (a copy of the original goes to `Debug/Backup/`; only your own modules, never the library; a call with `change_to`, a `core call` or an unclear place (two calls of one method in one line) is left alone; the directive `ibyt_no_fix` switches the writing off) – so a call can be written `call Basic.Print()` and the compiler completes it; **a methode without a list** (`methode Name{` or `methode Name()`) gets its list from the compiler too: registers the body only reads become `keep`, registers it changes stay bare, the calls inside count; `focus` is never added (write it yourself where the caller reads a result), and `asm methode`, `core methode` and a methode with asm lines are not touched. The list is written into the declaration (and then at the calls, also in a methode that is never called: its calls are checked as well); a list that you wrote and that is wrong is still an error with the right list as hint; `focus`/`keep` stay the author's duty at the declaration, `prepare` stays the programmer's duty. Lists in messages and suggestions always have the same order: `_`, then `admin, base, counter, index, item, peta, slot, temp, unit, value, work`, then `xmm2…xmm15`. **Other register-list errors are collected** (missing or wrong `prepare`, wrong declarations): one run shows up to 10 and ends with “N register-list error(s) shown”. **Texts can be as long as you need** (7, 1) – only a `define` text and names keep their limit. Since 1.37: **every method can be put in with `inline`** (6.6), `change_to` works with `inline` (6.7), a duplicate label is a compile error (7), `Debug/Warnings.txt` is deleted when a run has nothing to report (2). Since 1.38: **element chains** `element "Hi" | Console.Print | String.GetLength | Console.PrintInt` (6.8), `prepare $pReg[i]` hands over the **value** at that place and `prepare TEXTDEFINE call …` works (6.3), `$pReg: HeapName` gives the address of the heap block (10), `->Name` and `->Name->` are the same label (7), compile-time heap checks and new warnings (10, 17), `heap`/`free` and `Ram.ibyt` on bare metal and apps (16), the messages "Did you mean …" and "Correct call: …" (17), the command line `--check` and `--help Module.Method`, and exit code 1 after an error (2). Since 1.40: an `ibyt_app` program can take all RAM like an image (16). **Open points of 1.40, both still open in 1.45 (checked 8 December 2026)** (compiler list): a `bit1` array element directly in a condition (`if (Cpu[5])`) is rejected although 1.34 accepted it (4.3); a chain with two `Number` elements in a method with a register list gives a false input warning (6.8); the limit of 253 characters for string literals was fixed in 1.41 (see fact 7, section 1). Status of 27 November 2026, Version 1.2 with compiler 1.36. Since 1.36: **code blocks are checked like methods** (the `inline` list must match the declaration, the body must match its own list, a code block that uses registers needs a list; 6.6), **`change_to`** chooses the register a method works in (6.7), and the 1.35 starter-kit binary crash on compile errors is fixed. Status of 23 November 2026, Version 1.2 with compiler 1.35. Since 1.35: **power is steered by hand** (13.1): the compiler splits only the loop that has `split` in front of its bound, registers get one start value per unit with `|`, everything else runs in each unit as written; the partner is the nearest other core (directive `ibyt_power_twin` forces the hyper-thread twin); new warning `Power_NoSplit`. Status of 22 November 2026, Version 1.1 with compiler 1.34. Revised the same day after a blind test (an AI wrote a program from this manual without a compiler): new box "Six facts" below, warnings added in 3, 5, 6.2, 6.3, 7, 18. Since 1.34: the power block `power: $unit (…){ }` (13; the unit register is named explicitly, the old form `power(…){` is a compile error; it needs the directive `ibyt_power`; every register used in the block must be in its list; `power_start`/`power_end` no longer exist), the flags `overflow`, `not_overflow`, `sign`, `not_sign` (7), and register-list errors that name the registers (6.2), loops are rotated (no source change). The experimental `ibyt_no_fork` no longer exists (fork will come back later as a real language feature). Compiler 1.33 (frozen on 21 November) added: `ibyt_bounds` (2), range check of numbers (4.1, 4.2), more character escapes (1), `signed` loads (4.1, 5), shift counts from fields (4.2), larger compiler limits (2.1). Since 1.32: register labels are free (6.4); earlier: compiler 1.30 (self-hosting: the compiler is written in ibyt). Since compiler 1.3: short register names (3.1), `@Name` aliases and `_@Name` (6.4), bit operators in the one-operator expression (4.2). Language: ibyt, file extension `.ibyt`.
 
 **Purpose:** Whoever has read this manual can write working ibyt programs without guessing. Every complete example (a block containing `Start{`) was compiled and run with the compiler. Blocks marked `ibyt-frag` are fragments that belong inside a method or program and cannot be compiled on their own.
 
-**Precedence:** This manual overrides older documents. `Iron-*.md`, `Iron-Referenz-KI.md` and many test programs still show `call X()` with an empty list, `already`, `func`, `solid`, single variables (`int32 Name: 0`), `pointer T Name`, `low`/`high`, `.iron` extensions and `iron_` directives – all of that is invalid today (now: `.ibyt`, `ibyt_` directives, register list mandatory).
+**Precedence:** This manual overrides older documents. If another document shows `call X()` with an empty list, single variables (`int32 Name: 0`) or any other form that this manual does not show, follow this manual (register list mandatory, `.ibyt` extension, `ibyt_` directives).
 
 **Rules for the AI:**
 1. Do not invent anything. What is not written here or in `library/*.md` is unknown – ask, or pick the simplest known form.
 2. Always start from a complete example in this manual and modify it.
 3. Always compile the result. The compiler is strict and says exactly what is wrong. It reports errors (no program is produced) and warnings (`Debug/Warnings.txt`); the goal is 0 warnings.
-4. Call library methods only with their declared register list and declared `prepare` (section 6 and `library/Name.md`). If a `library/Name.md` shows no `prepare` for a method but the compiler asks for one (seen with `Sys.ReadFile` and `Sys.WriteFull`), run `ibytCompiler --help Module.Method` in the project folder: it prints the list, the `prepare` line and a call line to copy; the `prepare` line also stands above the method in `Name.ibyt`.
-5. Short register names and `@Name` aliases (since 1.3) are an **alternative**, never a duty. The long names stay valid everywhere and both spellings may be mixed; the compiler produces the same program. Use the short form where code is easy and the noise would only hide the idea, the long form where a reader needs the word. Whatever you choose, keep it consistent inside one method.
+4. **You need the library.** Without the library folder (`library/Name.md` for every module, `library/Name.ibyt` as the source) you cannot write real programs: this manual does not list the library methods, their register lists or their `prepare` lines. If you do not have these files, **ask the person for them before you write code**, and do not guess a method. Call library methods only with their declared register list and declared `prepare` (section 6).
+5. **`--help` before the document.** When the compiler is available, ask it first: `ibytCompiler --help Module.Method` (in the project folder) prints the real list, the `prepare` line, a call line to copy and the comment above the method, taken from the sources that are compiled. `library/Name.md` is the second source: a document can be out of date, the compiler reads what is really there. If the two differ, the compiler is right. Without a compiler, read the `methode …` line and the `prepare` above it in `Name.ibyt`, which is closer to the truth than the `.md`.
+6. Short register names and `@Name` aliases (since 1.3) are an **alternative**, never a duty. The long names stay valid everywhere and both spellings may be mixed; the compiler produces the same program. Use the short form where code is easy and the noise would only hide the idea, the long form where a reader needs the word. Whatever you choose, keep it consistent inside one method.
 
 Markers in the text: **Warning (Achtung)** = leads to a wrong result or crash without any compiler message. **Caution (Vorsicht)** = the compiler reports it, but the message is easy to misread. **Tip** = saves code or time.
 
-### Nine facts that cause most mistakes (read them before the first program)
+### Ten facts that cause most mistakes (read them before the first program)
 
 1. **`prepare $base: 32` is an ordinary assignment.** `$base` holds 32 afterwards. `keep base` in the call only means that the *called method* does not change the register; it does not protect the value you overwrote yourself. Load the register again before you need the old value (6.3, trap 23).
 2. **`int32` means 32 bits wide, not "with sign".** A plain load is zero-extended, like `movzx`/`mov eax,[…]` in assembler. The sign is chosen at every use with `signed` (load, `compare`, division, shift) and never persists (5).
 3. **A label names a register, not a value.** `$work@Total` does not make `Total` a variable. A call whose list names `work` (not `keep`) changes the register; afterwards the old value is gone, whatever the label says, and reading it is a compile error. A register the method does **not** list is untouched for the caller too: keep your value there, or park it in a container field (6.2, 6.4, 19.5).
-4. **Heap arrays:** since 1.38 the name of a heap array gives the address of the block, with `$temp: Block` and with `$pTemp: Block` (10). Before 1.38 `$pTemp: Block` read garbage.
+4. **Heap arrays:** since 1.38 the name of a heap array gives the address of the block, with `$temp: Block` and with `$pTemp: Block` (10).
 5. **A condition has a register on the left and one simple value on the right; no arithmetic inside** (`compare($work + 2 > 5)` is an error; compute first) (7).
 6. **Labels are unique per method.** A duplicate is a compile error since 1.37 (7).
-7. **Text literals can be long** (since 1.41; all long texts of a program together may fill `TEXT_POOL`, 8 MB). Only the text of a `define` (253 characters) and names (31) are limited. Up to 1.40 a text had at most 253 characters.
+7. **Text literals can be long** (since 1.41; all long texts of a program together may fill `TEXT_POOL`, 8 MB). Only the text of a `define` (253 characters) and names (31) are limited.
 8. **The `p` in `$pTemp` means address, no `p` means value.** `$pTemp: Buf` and `$pTemp: Cur.Ptr` load the *address* of the array / of the field; `$temp: Cur.Ptr` loads the *value* stored in the field (same register r15). To get an address back out of a field write `$temp: Cur.Ptr` (3.2).
 9. **Think in registers, not in C.** ibyt has no stack and no recursion on purpose. A parser, an interpreter or a converter is a *state machine in a few registers* (sum, term, operator, position), not a set of nested functions with stacks; code that imitates C costs more and breaks more often (3.3).
+10. **Modules do not import each other; your `Main.ibyt` imports everything the program needs, including the modules your modules use.** A forgotten import shows up only when a method is called that needs it, as "cannot encode: call Name_Method" or "symbol `Name_Method' not defined"; the part before the underscore is the module to import. A module list is in 2.2.
 
-**Style:** The complete example `apps/showcase/Main.ibyt` uses every language feature once in the preferred style (also `change_to`, `inline` of a method and `element` chains): `loop`, `if`/`else` and `if_flag carry{ … } else{ … }` for decisions; `goto` only to leave a loop or for an error exit; register labels (`$work@Sum`) where a reader needs the name; written-out names. `Pre.ibyt` is a real module but a poor model for register lists (they are deliberately wide) and for control flow (it jumps a lot). Copy the showcase, not `Pre.ibyt`.
+**Style:** ibyt has three ways to steer the flow, and they pass into one another: `loop (…){ }`, `if`/`else` (also `if_flag`) and the `goto` family (`goto`, `goto_true`, `goto_false`, `goto_flag`, with labels `->Name`). All three become plain jumps, none is the "main" form and none is the "exception". `goto` is a natural part of the language, not an emergency exit: use it for `continue`/`break`, for error exits, for state machines, for endless loops (there is no `loop (true)`), or to write a whole method as a chain of labels. Choose by situation and by taste; mixing is normal (7, with the same task in three styles). The same freedom holds for names: the register list is written out by the author (or the AI), `(=)` is an optional short form, register labels (`$work@Sum`) and short names (3.1) are used where they help the reader. `apps/showcase/Main.ibyt` uses every language feature once (with a state machine made of labels and `goto` in section 7, and `change_to` closed in a loop in section 12); library modules such as `Pre.ibyt` are written in the same language and are as good a model.
 
 ---
 
@@ -88,7 +90,7 @@ import "Disk.ibyt"             // own module in the project folder (only Main ma
 | `needs ibyt_bare` / `needs not ibyt_bare` | module runs only in this mode (appears in library modules) |
 | `extern "lib.so"` | link a dynamic C library (section 14) |
 
-**Compiling:** The project folder contains `Main.ibyt` and the folder `library` (or a link to it, `ln -s /path/to/library library`); the compiler looks for both in the **current folder**. Run `ibytCompiler` without arguments (the file name `ibytc` in older texts is the same program). The output always has the name **`MyProgram`** (there is no option for another name; rename it afterwards with `mv MyProgram calc`). Result: Linux ELF `MyProgram`; with `ibyt_app` the file `MyProgram.app`; with `ibyt_bare` the image `MyProgram.img`. The compiler's messages are in English and name module, line and region.
+**Compiling:** The project folder contains `Main.ibyt` and the folder `library` (or a link to it, `ln -s /path/to/library library`); the compiler looks for both in the **current folder**. Run `ibytCompiler` without arguments. The output always has the name **`MyProgram`** (there is no option for another name; rename it afterwards with `mv MyProgram calc`). Result: Linux ELF `MyProgram`; with `ibyt_app` the file `MyProgram.app`; with `ibyt_bare` the image `MyProgram.img`. The compiler's messages are in English and name module, line and region.
 
 **Command line:** `ibytCompiler --check` translates the program and reports all errors and warnings but assembles and links nothing (ends with `Check passed: no errors found`; `MyProgram.asm` is still written). `ibytCompiler --help` lists the options. `ibytCompiler --help Module.Method` (or only `Method`) reads `Main.ibyt` and its imports and prints for every method of that name the kind, module and line, the register list, the `prepare` list, a call line to copy and the comment above the method; run it in the project folder. After an error the compiler ends with **exit code 1** (before 1.38 the code was 0), so scripts can see a failed build.
 
@@ -118,6 +120,38 @@ The compiler has fixed table sizes (set in `INI.ibyt`; the largest module may be
 | token stream | `STREAM_FILE_MAX` | 600000 |
 
 The statement, operator, jump, label and condition counts are carried as 16-bit numbers in parts of the compiler, so they must stay below 65536. Name pools are scaled with their table (32 or 256 bytes per entry).
+
+### 2.2 Module dependencies (imports)
+
+**Rule:** a module never imports another module (a method must not import itself, either). `Main.ibyt` imports every module it calls **and every module that those modules call**. The compiler removes unused methods, so a missing import is reported only when a method that needs it is really called; then the message names the missing module in front of the underscore:
+
+| Message | What it means |
+|---|---|
+| `cannot encode: call Pci_Find` (assembler) | module `Pci` is missing: add `import <Pci.ibyt>` |
+| `symbol `Disk_diskPri64' not defined` (nasm) | module `Disk` is missing |
+
+Add the import, compile again, repeat until the build passes. Order of the `import` lines does not matter. Imports needed for the common cases (checked with compiler 1.45; the list says what must be imported **in addition to** the module you call):
+
+| You call | Also import | Why |
+|---|---|---|
+| `Gfx` (bare metal / UEFI graphics) | `Paging` (and `Vbe`/`Efi` as in `library/Gfx.md`) | maps the frame buffer |
+| `Game`, `Input` | `Clock`, `Keyboard`; `Game` also `Gfx` | timing, keys, drawing |
+| `Play`, `World` | `Game`, `Gfx`, `Clock` (`Play`) | built on `Game` |
+| `Nvme`, `Ahci` | `Pci`, `Disk` (`Paging` for registers above 4 GiB, see `library/Nvme.md`) | PCI scan, entry in the drive table |
+| `Storage` | `Nvme`, `Ahci`, `Pci`, `Disk` | facade over both drivers |
+| `Usb`, `Hda` | `Pci`, `Keyboard` (`Paging` for registers above 4 GiB) | PCI scan, key events |
+| `Fat`, `FatWrite`, `Ntfs`, `ExFat` | `Disk` (`FatWrite` also `Fat`) | sector access |
+| `EfiDisk` | `Disk`, `Efi` | UEFI block devices |
+| `Efi` | `Vbe` | frame buffer data |
+| `Paging` | `Pci` | PCI base addresses |
+| `Ram` | `Paging` | memory map |
+| `IOBare` | `BasicBare` | output |
+| `String`, `Mem`, `Math`, `Number` | nothing | – |
+| `Args`, `Fs`, `Net` | `Sys` | system calls (Linux) |
+| `Dns` | `Net`, `Sys` | |
+| `Http` | `Dns`, `Net`, `Sys` | |
+
+`library/Name.md` names the other modules a module uses in its header; when unsure, read it before the first call. Modules marked `needs ibyt_bare` or `needs not ibyt_bare` work in one mode only (section 16); a wrong import is reported at compile time.
 
 ## 3. Registers
 
@@ -750,7 +784,7 @@ Start{
 Output: `70000`, `5`.
 
 - Pointer steps `++ -- +: -:` advance in elements (`int32 $pTemp +: 3` = +12 bytes).
-- A pointer variable (`pointer T Name`) no longer exists. Keep an address in a register or in an `int64` container field. **Park it with `Cur.Ptr: $temp` and get it back with `$temp: Cur.Ptr` (no `p`); `$pTemp: Cur.Ptr` would give the address of the field itself** (3.2).
+- A pointer is a register (or an `int64` container field) that holds an address. **Park it with `Cur.Ptr: $temp` and get it back with `$temp: Cur.Ptr` (no `p`); `$pTemp: Cur.Ptr` would give the address of the field itself** (3.2).
 - **Caution:** A width word in a statement where it has no effect (`int32 $pBase: Feld`) is an error. `int32 $counter: 5` reports "Variables cannot be declared inside a methode" – this word applies only in front of pointer registers and in front of lanes (section 11).
 
 ## 5. Signedness (`signed`)
@@ -853,10 +887,10 @@ The list in the declaration says **what the method does with which register**. N
 - **Contract (compile error since 1.1):** a register marked `keep` that the method changes, or a register that the caller reads after a call that changed it (not `keep`, not `focus`), stops the build with "A register contract is broken" (details in `Debug/Warnings.txt`). Fix the declaration or the caller; `ibyt_reglist_free` turns these errors into warnings (legacy code only).
 - The list is **mandatory** and the number of entries at the `call` must match the declaration ("the declaration is the boss"). Order does not matter; the registers are compared.
 - If a method calls another one it **inherits** its registers: whatever `SetPoint` modifies must also appear in the calling method's list.
-- `call X(=)` is the silent form: the declaration applies without repeating the list.
+- `call X(=)` is the silent form: the declaration applies without repeating the list. It is **optional**: you can always write the list out, and you can mix both forms. Naming the registers (wide or narrow) is the author's decision; the compiler checks the contract and, with `ibyt_regcheck`, suggests lists.
 - A list containing only `_` counts as one entry; the call then also writes `(_)`.
 - **`focus` is the method's output, not a way to keep your value.** `focus work` says: the method writes `work` on purpose and the caller reads the result. If the caller needs its **own** earlier value of that register, `focus` does not bring it back; park the value in a container field before the call, or use a register the method does not touch (19.5). `keep work` is only possible if the method really leaves the register as it was.
-- **Tip:** List exactly the registers the method uses, no more. A listed register that the body never touches is reported by `ibyt_regcheck` (finding D); the wide lists in `Pre.ibyt` are historic and will be tidied.
+- **Tip:** List the registers the method really uses. A listed register that the body never touches is reported by `ibyt_regcheck` (finding D).
 - **Tip:** Write the list by feel first and compile with `ibyt_regcheck`. The compiler names the registers: the error box shows `Statement: Module.Method`, then for each finding the register names (used but missing in the list; `keep` but changed; `focus` but never written; listed but not used) and as Hint the list to use, for example `Used, but missing in the list: work, value. Listed, but not used (too many): base, counter.` with `Use this list: (work, focus index, value)`. If a **call** does not match the declaration, the box shows both lists and says what differs: `Declaration: (focus index, keep base, work). This call: (base, counter).` with `Missing in the call: focus index, work  Not in the declaration: counter  keep/focus differs: keep base`.
 
 ### 6.3 `prepare`: passing parameters
@@ -929,7 +963,37 @@ Checked with compiler 1.34: output `A 65`.
 - **How `prepare` works (explains the order rule below):** the entries run one after another, in the order of the declaration, as ordinary assignments `register: value`. Other statements between the `prepare` line and the call are accepted (checked), but keep them together so a reader sees what is handed over.
 - **Warning:** If the method has a `prepare` declaration, a `prepare` **must** stand before the call. If it is missing, the compiler stops ("declares a prepare list, but no prepare stands in front of the call"). The same applies to too many/too few values, or a `prepare` before a method without a list.
 - **Warning (order):** Arguments run one after another. A later one must not use a register that an earlier one has already filled: `prepare $base: 1, $temp: 2` with declaration `$temp, $base` is an error. Correct: `prepare $temp: 1, $base: 2`. A swap (`prepare $base, $temp` with declaration `$temp, $base`) is also an error.
-- `already` no longer exists (error). Old `already $work: 5` → `$work: 5`.
+- **Statements in front of `prepare`, and mixed values (checked with 1.45; the showcase, section 5, shows it too):** `prepare` is an assignment list, so calculate first and hand over afterwards. Normal statements may stand in front of it, on their own lines or on the same line, and one `prepare` line may mix a text, a number and a labelled register; the values go to the declared registers in the order of the declaration, and a value that is already in its register costs no code. `++` and other calculations do **not** go inside the `prepare` (`prepare $counter++` is an error): write them before it.
+
+```ibyt
+import <Basic.ibyt>
+
+// Show - print a text, a width and a number
+prepare $pTemp@Text, $work@Width, $counter@Number
+private methode Show(_, base, keep temp, keep work, keep counter, item, admin){
+    prepare $base: $temp
+    call Basic.Print(keep base, item, admin)
+    prepare $base: $work
+    call Basic.PrintInt(keep base, item, admin)
+    prepare $base: 32
+    call Basic.PrintChar(keep base, item, admin)
+    prepare $base: $counter
+    call Basic.PrintInt(keep base, item, admin)
+    prepare $base: 10
+    call Basic.PrintChar(keep base, item, admin)
+}
+
+Start{
+    $counter@Result: 41
+    $counter++                                         // calculate first, prepare afterwards
+    prepare "Meine Welt ", 10, @Result                 // text, number, labelled register
+    call Show(_, base, keep temp, keep work, keep counter, item, admin)
+
+    $base: 7 prepare $base call Basic.PrintInt(keep base, item, admin)   // statement and prepare on one line
+    prepare $base: 10 call Basic.PrintChar(keep base, item, admin)
+}
+```
+Output: `Meine Welt 10 42`, `7`.
 - **Tip:** `prepare $base: 10 call Basic.PrintChar(keep base)` on one line is the normal case; the two-line form (`prepare …` on its own line, `call …` on the next) means the same.
 - **Tip:** Text with length → `Basic.Put` (16 bytes of code, no search for the 0); 0-terminated text → `prepare $pBase: "…" call Basic.Print(keep base)`.
 
@@ -1198,19 +1262,72 @@ Output: `Hello world`, `12`, `21`. (Checked with compiler 1.40.)
 
 ## 7. Control flow
 
+`loop`, `if`/`else` and the `goto` family are three views of one thing, the jump, and the programmer moves between them freely. There is no preferred form: the compiler turns each into the same kind of code (every statement 1:1), so the choice is about readability and personal style. The next example does the same task (print `1245`, skip 3) in three styles; it was compiled and run, the output of each method is `1245`.
+
+```ibyt
+import <Basic.ibyt>
+
+// Style A: loop and if/else
+methode A(admin, base, counter, item){
+    $counter: 0
+    loop ($counter < 5){
+        $counter++
+        if ($counter != 3){
+            prepare $base: $counter call Basic.PrintInt(keep base, item, admin)
+        }
+    }
+    prepare $base: 10 call Basic.PrintChar(keep base, item, admin)
+}
+
+// Style B: loop, and goto as "continue"
+methode B(admin, base, counter, item){
+    $counter: 0
+    loop ($counter < 5){
+        $counter++
+        if ($counter = 3){ goto Next }
+        prepare $base: $counter call Basic.PrintInt(keep base, item, admin)
+        ->Next->
+    }
+    prepare $base: 10 call Basic.PrintChar(keep base, item, admin)
+}
+
+// Style C: labels and goto only, like a state machine
+methode C(admin, base, counter, item){
+    $counter: 0
+    ->Again->
+    $counter++
+    if ($counter = 3){ goto Again }
+    prepare $base: $counter call Basic.PrintInt(keep base, item, admin)
+    compare($counter < 5) goto_true Again
+    prepare $base: 10 call Basic.PrintChar(keep base, item, admin)
+}
+
+Start{
+    call A(admin, base, counter, item)
+    call B(admin, base, counter, item)
+    call C(admin, base, counter, item)
+}
+```
+Output: `1245` three times. Which style fits when:
+
+| Situation | Natural form |
+|---|---|
+| repeat while a condition holds, simple body | `loop (…){ }` with `if`/`else` inside |
+| skip the rest of one pass (`continue`) | `goto` to a label at the end of the body |
+| leave a loop early (`break`) or leave nested loops | `goto` to a label behind the loop (there is no `break`) |
+| error exit after a call with a carry result | `call X(…) goto_flag not_carry Fehler` |
+| two or three alternatives | `if`/`else`; one `compare(…) goto_true` per branch when the branches are long |
+| endless loop, event loop, state machine, parser | label at the top and `goto` back; one label per state |
+| decide on a flag set by the last instruction | `if_flag carry{ … } else{ … }` or `goto_flag` |
+
+A loop is a label with a conditional `goto` back, an `if` is a conditional `goto` forward; write whichever reads best and change it later if the code grows. A `goto` that jumps into the middle of another block is allowed too (the labels belong to the whole method); keep the registers in the state the target expects.
+
+Second example, branching with `compare` and `goto_true`:
+
 ```ibyt
 import <Basic.ibyt>
 
 Start{
-    $counter: 0
-    loop ($counter < 5){                      // while loop
-        $counter++
-        if ($counter = 3){ goto Weiter }      // "continue"
-        prepare $base: $counter call Basic.PrintInt(keep base, item, admin)
-        ->Weiter->
-    }
-    prepare $base: 10 call Basic.PrintChar(keep base, item, admin)
-
     $work: 7
     compare($work > 5) goto_true Gross        // compare and jump
     prepare $base: 75 call Basic.PrintChar(keep base, item, admin)   // 'K'
@@ -1222,22 +1339,23 @@ Start{
     prepare $base: 10 call Basic.PrintChar(keep base, item, admin)
 }
 ```
-Output: `1245`, `G1`.
+Output: `G1`.
 
 - **Label:** `->Name` and `->Name->` are the same label (since 1.38 the trailing arrow is only a hint for the reader that a `goto` jumps back, no rule). A label does nothing when execution simply runs through it (fall-through); it is only a place to jump to (only inside the method; name unique per method). `goto Name` forward, `goto Name↑` backward (arrows after the name are cosmetic and ignored).
 - **Condition** `compare(L op R)`, `if (…)`, `loop (…)`:
   - Operators `=` `!=` `<` `<=` `>` `>=` (**`==` is deprecated**), unsigned; sign-correct with `signed`.
   - **Left** stands a register (`$base`, `_`), `$pReg[position]` or a flag/`bit1` element. A container field or an array on the left is an error (message "The left operand in a condition must be a register": load it into a register first).
+  - **Bit test in a condition (`&`, checked with 1.45):** a register on the left and a mask with `&` is a legal condition and compiles to `test reg, mask`: `if ($work & 32){ … }`, `compare($work & 0b100) goto_true Set`, also with `else`, `loop` and `goto_false`. It is true when **any** bit of the mask is set in the register; a bit number is written as its mask (bit 5 = `32`, `1 << 5` is not allowed inside the condition, use a `define`). It is the register counterpart of `bt` on flag containers, and the way to test a single bit of a register or of a `bit1` element that you have loaded into a register (`$work: Cpu[5]` is already 0 or 1, no mask needed). The other operators `+ - * / | ^` are not allowed in a condition.
   - **No arithmetic inside a condition:** `compare($work + 2 > 5)` is an error ("After a condition only and, or or a closing bracket may follow"); compute into a register first.
   - Right: number, character, register, container field (`Cont.Field`, `Module.Cont.Field`), `Enum.Field`, `define`. **Limit of 1.41:** the register `_` (rax) is accepted on the **left** (`compare(_ >= $unit)`) but not yet on the **right**: `compare($unit >= _)` stops with the misleading message "The variable you tried to access could not be found" (`$counter`, `$peta`, `$work` and the other named registers work on the right). Until the compiler accepts it, copy the value into a named register first (`$peta: _` then `compare($unit >= $peta)`) or swap the sides (`compare(_ <= $unit)`).
   - `and` / `or` with parentheses: `if ($work >= 2 and $work <= 4 and $work != 3)`; mixing only with parentheses (`(a or b) and c`).
 - **Jumps after `compare`:** `goto_true Label`; `goto_flag carry|not_carry|zero|not_zero Label` (after methods with a carry result, directly behind the `call`: `call X(…) goto_flag not_carry Fehler`).
 - `if_flag carry{ … } else{ … }` tests the flag directly and runs the block without a label and a jump. Flags that `if_flag` and `goto_flag` accept: `zero`, `not_zero`, `carry`, `not_carry`, `overflow` (jo), `not_overflow` (jno), `sign` (js), `not_sign` (jns) (since 1.34; `overflow` is the signed overflow after `+:`/`-:`, `sign` is the sign bit of the last result; evaluate them directly behind the instruction that sets them). Signed comparisons go through `compare(signed …)`, not through flags.
-- **Style:** Decide with `if`/`else` and `if_flag`, repeat with `loop`; use `goto` only to leave a loop (there is no `break`), to jump to an error exit, or as `continue` at the end of a loop body. Example of every form: `apps/showcase/Main.ibyt`.
-- There is no `loop (true)`: for an endless loop use a label and `goto`.
+- **Style:** free. `if`/`else`, `if_flag`, `loop` and `goto`/`goto_true`/`goto_false`/`goto_flag` may be combined as you like (table above). `goto` is a normal tool for `continue`, `break`, error exits, state machines and endless loops. Example of every form: `apps/showcase/Main.ibyt`.
+- There is no `loop (true)`: an endless loop is a label and a `goto` back (`->Top->` … `goto Top`), which is the normal form for event loops and state machines.
 - `goto_false Label` is the mirror image of `goto_true`: it jumps when the last condition does **not** hold (also after `and`/`or`). No statement may stand between the `compare` and the jump.
 - **Caution:** `if (Name)` on a flag bit/`bit1` evaluates the **carry** (`bt`); do not insert an instruction in between that changes the carry.
-- **Warning:** `loop` checks the condition **before** each pass; if the body does not change the compared register, the loop runs forever. There is no `break`: use `goto` to a label after the loop.
+- **Warning:** `loop` checks the condition **before** each pass; if the body does not change the compared register, the loop runs forever. There is no `break` keyword: leave a loop with `goto` to a label after it.
 - Labels belong to the whole method, even if they stand inside a `loop`/`if` block. The same name twice in one method is a **compile error** since 1.37: "This label name is already used in this method" (the statement shows the line of the first label).
 
 ## 8. Constants, enums, flags
@@ -1453,7 +1571,7 @@ Start{
 ```
 - **Warning:** Before waiting, really re-read the field from memory (`_: Sig.Ready` inside the loop); otherwise the compiler sees no reason to load again – there is no optimization here, but the pattern remains mandatory.
 - **Warning:** Writes to `bit1`/`bit2`/`bit4`/`bit12` are read-modify-write and not atomic. Never write to the same byte from two cores.
-- Details of `core`: Iron-55 in the project. `core` and the power block below both use the second CPU and cannot be combined (`ibyt_multicore` and `ibyt_power` together are a compile error).
+- `core` and the power block below both use the second CPU and cannot be combined (`ibyt_multicore` and `ibyt_power` together are a compile error).
 
 ### 13.1 Power block: `power: $unit (…){ … }` (compiler 1.35, directive `ibyt_power`)
 
@@ -1520,11 +1638,11 @@ Rules (checked with compiler 1.35):
 
 ## 14. C libraries (`extern`)
 
-`extern "libm.so.6"` at the start of `Main.ibyt` (after the `import`s) links the program dynamically. The function itself is called in an `asm methode` following the C calling convention (`rdi rsi rdx rcx r8 r9`, stack 16-byte aligned, result `rax`/`xmm0`, `call Name wrt ..plt`). Not with `ibyt_bare`/`ibyt_app`. When using libc output, end the program with the C `exit`, otherwise buffered text is lost. Example: `apps/clibhello`, document Iron-66.
+`extern "libm.so.6"` at the start of `Main.ibyt` (after the `import`s) links the program dynamically. The function itself is called in an `asm methode` following the C calling convention (`rdi rsi rdx rcx r8 r9`, stack 16-byte aligned, result `rax`/`xmm0`, `call Name wrt ..plt`). Not with `ibyt_bare`/`ibyt_app`. When using libc output, end the program with the C `exit`, otherwise buffered text is lost. Example: `apps/clibhello`.
 
 ## 15. Library – overview
 
-Every module has `library/Name.md` with all public methods, register lists and `prepare` declarations. **Always look there before calling a library method** (or, in the file `Name.ibyt`, at the `methode …` line and the `prepare` above it).
+Every module has `library/Name.md` with all public methods, register lists and `prepare` declarations. **Look at the library before you call a method:** first `ibytCompiler --help Module.Method` (it reports what is really in the source), then `library/Name.md` (can be out of date), or in `Name.ibyt` the `methode …` line and the `prepare` above it. This manual only gives the overview below; **without the library files you cannot write programs, ask for them**.
 
 | Module | Purpose |
 |---|---|
@@ -1591,7 +1709,7 @@ This program was compiled as an image and started in QEMU (`qemu-system-x86_64 -
 - **Error display (`ibyt_trap`):** With the directive `ibyt_trap` (`ibyt_bare` only) a crash (page fault, divide by 0, invalid instruction, …) shows the exception name, error code, `CR2`, `RIP`, `RFLAGS` and all 16 registers, first on COM1, then on the screen (also from graphics mode); then the machine halts. Look up the `RIP` address in `MyProgram.asm`. Without the directive the image is byte-identical to before. Not with `ibyt_app`. Documentation: Ibyt-126 (German).
 - **Watching memory (`Trap.Watch`):** With `ibyt_trap` and `import <Trap.ibyt>` a watchpoint (CPU debug register, costs no run time) halts the machine as soon as the program writes (mode 1) or reads (mode 3) an address; the report shows the guilty instruction (`RIP` is the instruction **after** the access). Four watchpoints at once, size 1/2/4/8 bytes, address divisible by the size:
   `prepare $pBase: Variable, $work: 8, $temp: 1 call Trap.Watch(keep base, keep work, keep temp, item)` → carry = 1: set. `call Trap.Clear(_)` switches all off.
-- Writing an image to a stick: `ibytwriter` (safe, checks the drive and reads back); details in Iron-23, Ibyt-105 and Ibyt-106.
+- Writing an image to a stick: `ibytwriter` (safe, checks the drive and reads back); details in Ibyt-105 and Ibyt-106.
 - **Heap on bare metal and apps (since 1.38):** `heap` and `free` work in `ibyt_bare` and `ibyt_app` (first fit over the free memory, sorted free list of up to 64 pieces, blocks rounded up to 4096 bytes and zeroed, checks for double free and overlap). There is no `mmap`, so use `heap`/`free` **or** `Memmap.Claim` in one program, not both. `import <Ram.ibyt>` and `call Ram.All` hand all RAM of the computer to the heap; this works for images and (since 1.40) for apps (an app gets about 7 to 8 MiB less, the part below the load address that BIOS and ibytBMS use). `Heap.ibyt` (`Heap.Alloc`) stays `needs not ibyt_bare`.
 - **Apps (since 1.38):** ibytBMS writes the load address into a fixed cell, and the compiler adds a stub that patches the program, so one `.app` runs at any load address (marker `IBYTAP4`). **Apps built before must be compiled again** for a BMS that knows IBYTAP4. `ibyt_app` uses the own assembler (nasm is no longer a way out); apps with fixed addresses (`chasm`, `cave`, `horde`, `gamedemo`) are still to be moved to `Claim` or `heap`.
 - **Warning:** Keep programs for `ibyt_app` small; the image fits into a fixed area. The compiler reports overruns.
@@ -1673,7 +1791,6 @@ An error message has the form `Modul` (module), `Line`, `Region` (the source lin
 | 14 | carry after `call` destroyed by an intervening statement | `goto_flag` directly behind `call` |
 | 15 | asm method with a wrong register list | check the list, `keep` only with `push`/`pop` |
 | 16 | `loop` condition does not change in the body | change the counter in the body |
-| 17 | `already` (old) | `prepare $reg: value` |
 | 18 | (fixed in 1.37) stale warnings file; now deleted when a run has nothing to report | none needed |
 | 19 | `int32` container field or array element with a negative value, loaded plainly, is read as a large positive number (4294967206 instead of -90, on purpose) | `signed` in front (`$work: signed Cont.Field`, `signed Tab[$index]`); for pointers `$work <<: 32` and `signed $work >>: 32` |
 | 20 | negative or too large array index reads/writes foreign memory (N-009) | limit the index; Linux: `ibyt_bounds` shows the last accesses; bare metal: `ibyt_trap` and `Trap.Watch` show the culprit |
@@ -1888,7 +2005,7 @@ The index is not checked at run time (trap 20); keep it below the size, or use `
 3. First print intermediate values with `Basic.PrintInt`/`PrintChar`, then simplify the result.
 4. Switch on `ibyt_regcheck`; read warnings, do not ignore them. Labels are optional: set them where they help the reader.
 5. Compile and run after every step; on a message read `Faulty` + `Hint`.
-6. Library method unknown? Read `library/Name.md`, or run `ibytCompiler --help Module.Method` in the project folder (list, `prepare` line and a call line to copy); do not guess.
+6. Library method unknown? Run `ibytCompiler --help Module.Method` in the project folder first (list, `prepare` line and a call line to copy; it shows what is really compiled), then read `library/Name.md` for the purpose and examples; the document may be out of date. No library files and no compiler: ask the person for them; do not guess.
 7. Write compiler oddities (silent wrong results) into the bug list (`Ibyt-120g`) – with a minimal example.
 8. Before you read a register after a `call`, check the list of that method: if it names the register without `keep`, your old value is gone. Park it in a container field first.
 9. After every `prepare $reg: value` the register holds that value. Before you print or compute with the old value, load it again.
@@ -1898,6 +2015,6 @@ The index is not checked at run time (trap 20); keep it below the size, or use `
 
 ## 21. Further documents in the project
 
-`library/*.md` (all modules), `Ibyt-79`/`113` (register labels), `Ibyt-116`/`118`/`119` (`prepare`), `Ibyt-77` (pointer width), `Iron-08/09` (flags, bitpack), `Iron-11` (value form), `Iron-18/19/69/70` (lanes, SIMD), `Iron-27/29/30` (bit operators, signed), `Iron-55` (multicore), `Iron-66` (extern), `Ibyt-96` (warnings), `Ibyt-120`/`120b`/`120c` (compiler bugs and their fix status), `Ibyt-104`/`101` (bare-metal library), `Ibyt-126` (`ibyt_trap`, watchpoint), `Ibyt-142` (register aliases), `Ibyt-144` (short register names), `Ibyt-145` (compiler 1.3), `Ibyt-155` (`instruction` / `set`), `Ibyt-158` (power block), `Ibyt-164` (directive `ibyt_power`, removal of `power_start`), `Ibyt-161` (wake path of the sibling), `Ibyt-162` (when `power` pays), `Ibyt-159` (fork experiment, removed from the compiler again),  `Ibyt-156` (`ibyt_bounds`), `Ibyt-120f` (bug list, state of 1.33), `Ibyt-120g` (bug list since 1.34), `Ibyt-168`/`181` (ChangeLog), `Ibyt-171` (1.36: code blocks, `change_to`), `README-1.37` (`inline` for every method), `Ibyt-178`/`179` (heap and flexible load address on bare metal and apps), `Ibyt-180` (error messages), `Ibyt-182` (element engine), `Ibyt-183` (fewer silent errors), `Ibyt-184` (`--check`, `--help`, exit code), `Ibyt-185` (overview 1.38), `Ibyt-186` (RAM for apps, 1.40), `Ibyt-187` (ibytBMS interface), `apps/showcase/Main.ibyt` (every feature once, preferred style).
+`library/*.md` (all modules), `Ibyt-79`/`113` (register labels), `Ibyt-116`/`118`/`119` (`prepare`), `Ibyt-77` (pointer width), `Ibyt-96` (warnings), `Ibyt-120`/`120b`/`120c` (compiler bugs and their fix status), `Ibyt-104`/`101` (bare-metal library), `Ibyt-126` (`ibyt_trap`, watchpoint), `Ibyt-142` (register aliases), `Ibyt-144` (short register names), `Ibyt-145` (compiler 1.3), `Ibyt-155` (`instruction` / `set`), `Ibyt-158` (power block), `Ibyt-164` (directive `ibyt_power`, removal of `power_start`), `Ibyt-161` (wake path of the sibling), `Ibyt-162` (when `power` pays), `Ibyt-159` (fork experiment, removed from the compiler again),  `Ibyt-156` (`ibyt_bounds`), `Ibyt-120f` (bug list, state of 1.33), `Ibyt-120g` (bug list since 1.34), `Ibyt-168`/`181` (ChangeLog), `Ibyt-171` (1.36: code blocks, `change_to`), `README-1.37` (`inline` for every method), `Ibyt-178`/`179` (heap and flexible load address on bare metal and apps), `Ibyt-180` (error messages), `Ibyt-182` (element engine), `Ibyt-183` (fewer silent errors), `Ibyt-184` (`--check`, `--help`, exit code), `Ibyt-185` (overview 1.38), `Ibyt-186` (RAM for apps, 1.40), `Ibyt-187` (ibytBMS interface), `apps/showcase/Main.ibyt` (every feature once; state machine in section 7).
 
 Note: the documents named above are written in German.
