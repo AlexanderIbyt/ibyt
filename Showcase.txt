@@ -6,8 +6,10 @@
 // output with the expected output at the end of this file.
 //
 // Style rules this example follows (copy them):
-//   * Loops are written with loop(...){ } and decisions with if(...){ } else{ }.
-//     goto is only used where it is really needed (leaving a loop early, jumping to an error exit).
+//   * loop, if/else and the goto family (goto, goto_true, goto_false, goto_flag, labels ->Name) are
+//     three equal ways to steer the flow; each section uses what fits best. Section 6 shows loop with
+//     goto as "continue" and "break", section 7 a state machine made only of labels and goto.
+//     Choose by situation and taste: none of them is the preferred form.
 //   * Every method has a header comment, a complete register list and readable register labels.
 //   * Names are written out: no abbreviations for variables, labels, methods or containers.
 //   * A flag result (carry) is tested directly behind the call with if_flag or goto_flag.
@@ -16,23 +18,27 @@
 // Not shown here because they need their own directive and their own program:
 // ibyt_power (power: $unit (...){ }), ibyt_multicore (core methode), ibyt_bare and ibyt_app
 // (BasicBare), extern C libraries. See the manual, sections 13, 14 and 16.
- 
+
 ibyt_regcheck
- 
-import <Basic.ibyt>                       // printing, numbers to text
-import <String.ibyt>                      // texts
-import <Sys.ibyt>                        // files (12)
-import <Args.ibyt>                       // command line (12)
- 
+
+// An element module (.ele) brings its library module with it: Console.ele imports Basic.ibyt, String.ele imports
+// String.ibyt. Importing the same module a second time is an error, so only the .ele lines stand here.
+import <Console.ele>                     // chains like  element "Hi" | Console.Print | String.GetLength (1.38)
+import <String.ele>
+import <Number.ele>
+import <Sys.ibyt>                        // files (14)
+import <Args.ibyt>                       // command line (14)
+
 // ── constants, enums, flags ───────────────────────────────────────────────
- 
+
 define ARRAY_SIZE: 5
 define HALF_SIZE: ARRAY_SIZE / 2         // arithmetic in a define is calculated by the compiler
+define VERSION_TEXT: "ibyt 1.40"          // a text define: usable directly in prepare (1.38)
 public enum Color{ Red, Green, Blue: 7, Yellow }       // Red = 0, Green = 1, Blue = 7, Yellow = 8
 flag Option{ fast, safe, debug }         // up to 16 named bits
- 
+
 // ── data: containers and arrays ───────────────────────────────────────────
- 
+
 byte Switch{ Enabled: 1, Mode: 3 }       // container of 8-bit fields
 int16 Shorts{ Negative: -5, Small: 300 } // 16-bit fields (a negative start value is allowed)
 int32 Counters{ Total: 0, Limit: 100 }   // several fields
@@ -44,15 +50,16 @@ int32 Numbers[]: {5, 6, 7, 8, 9}         // array with start values, size taken 
 byte Greeting[]: "Hello"                 // text = byte array with a 0 at the end
 const byte Title[]: "ibyt"               // read-only data (do not forget the [])
 byte TextBuffer[32]                      // array without start values (all 0)
+byte StateText[]: "12 apples 30 pears 7"   // input of the state machine (section 7)
 int32 WordTable[8]
 bit1 SieveBits[64]                       // bit array: 8 elements per byte
 bit4 Nibbles[10]                         // 4-bit elements
 private int64 Hidden{ Calls: 0 }         // 'private' = visible only inside this module
 float32 FloatValues[]: {2.5, 4.0, 0, 0}
 int32 FloatResult{ Bits }
- 
+
 // ── printing helpers (used by all topics) ─────────────────────────────────
- 
+
 // PrintTitle - print a topic title (0-terminated text in $pBase) and a newline.
 prepare $base@TitleText
 private methode PrintTitle(_, base, item, admin){
@@ -61,7 +68,7 @@ private methode PrintTitle(_, base, item, admin){
     prepare $base: 10
     call Basic.PrintChar(keep base, item, admin)
 }
- 
+
 // PrintNumber - print the signed number in $base and a newline.
 prepare $base@Number
 private methode PrintNumber(_, base, item, admin){
@@ -70,7 +77,7 @@ private methode PrintNumber(_, base, item, admin){
     prepare $base: 10
     call Basic.PrintChar(keep base, item, admin)
 }
- 
+
 // PrintResult - print a caption (text in $pTemp) followed by a signed number ($base) and a newline.
 prepare $pTemp@CaptionText, $base@Number
 private methode PrintResult(_, base, keep temp, slot, item, admin){
@@ -82,21 +89,21 @@ private methode PrintResult(_, base, keep temp, slot, item, admin){
     prepare $base: 10
     call Basic.PrintChar(keep base, item, admin)
 }
- 
+
 // ── 1. registers and arithmetic ───────────────────────────────────────────
- 
+
 // ShowArithmetic - assignment, the compute operators, expressions with one operator, bit operators.
 private methode ShowArithmetic(_, base, temp, work, index, counter, slot, item, admin){
     prepare $pBase: "1. Registers and arithmetic"
     call PrintTitle(_, base, item, admin)
- 
+
     $work@Total: 40
     $work +: 2                           // 42     also: -:  *:  /:  %:
     $work *: 2                           // 84
     $work /: 4                           // 21
     prepare $pTemp: "  40 + 2, * 2, / 4 = ", $base: $work
     call PrintResult(_, base, keep temp, slot, item, admin)
- 
+
     $counter@Tripled: $work * 3          // an expression has exactly ONE operator: 63
     $index@LowBits: $counter
     $index &: 0x0F                       // 15     & | ^ << >> work like + - * /
@@ -106,14 +113,14 @@ private methode ShowArithmetic(_, base, temp, work, index, counter, slot, item, 
     prepare $pTemp: "  bit operators = ", $base: $index
     call PrintResult(_, base, keep temp, slot, item, admin)
 }
- 
+
 // ── 2. containers, arrays, strings ────────────────────────────────────────
- 
+
 // ShowContainers - containers and arrays: fields, start values, loops over an array, signed loads.
 private methode ShowContainers(_, base, temp, work, index, counter, slot, item, admin){
     prepare $pBase: "2. Containers and arrays"
     call PrintTitle(_, base, item, admin)
- 
+
     Counters.Total: 10                   // field = number
     $work@FieldValue: Counters.Total     // register = field
     $work +: Counters.Limit              // 110
@@ -121,7 +128,7 @@ private methode ShowContainers(_, base, temp, work, index, counter, slot, item, 
     Counters.Total++                     // 111
     prepare $pTemp: "  Total = ", $base: Counters.Total
     call PrintResult(_, base, keep temp, slot, item, admin)
- 
+
     // sum of an array with a loop: load the element into a register first
     $index@ElementNumber: 0
     $counter@Sum: 0
@@ -132,7 +139,7 @@ private methode ShowContainers(_, base, temp, work, index, counter, slot, item, 
     }
     prepare $pTemp: "  sum of Numbers = ", $base: $counter
     call PrintResult(_, base, keep temp, slot, item, admin)
- 
+
     // a plain load is zero-extended, signed loads with the sign
     $work@Unsigned: Shorts.Negative              // 65531
     $counter@Signed: signed Shorts.Negative      // -5
@@ -140,13 +147,13 @@ private methode ShowContainers(_, base, temp, work, index, counter, slot, item, 
     call PrintResult(_, base, keep temp, slot, item, admin)
     prepare $pTemp: "  signed load = ", $base: $counter
     call PrintResult(_, base, keep temp, slot, item, admin)
- 
+
     // text is a byte array: read one character
     $index: 1
     _@Character: Greeting[$index]                // 'e' = 101
     prepare $pTemp: "  Greeting[1] = ", $base: _
     call PrintResult(_, base, keep temp, slot, item, admin)
- 
+
     Switch.Mode++                        // fields of different containers work the same way
     Hidden.Calls: Switch.Mode
     $work: Shorts.Small
@@ -154,19 +161,23 @@ private methode ShowContainers(_, base, temp, work, index, counter, slot, item, 
     $work +: Switch.Enabled
     prepare $pTemp: "  Small + Mode + Enabled = ", $base: $work
     call PrintResult(_, base, keep temp, slot, item, admin)
- 
+
+    // read-only data: a const array is read like any other text
+    prepare $pBase: Title
+    call PrintTitle(_, base, item, admin)
+
     // data in another module or from the library: Module.Container.Field
     prepare $pTemp: "  Wide.Big = ", $base: Wide.Big
     call PrintResult(_, base, keep temp, slot, item, admin)
 }
- 
+
 // ── 3. pointers and widths ────────────────────────────────────────────────
- 
+
 // ShowPointers - a pointer register ($pTemp) works on bytes unless a width word stands in front.
 private methode ShowPointers(_, base, temp, work, counter, slot, item, admin){
     prepare $pBase: "3. Pointers and width"
     call PrintTitle(_, base, item, admin)
- 
+
     $pTemp@Table: WordTable              // address of the array into the pointer register
     int32 $pTemp[2]: 70000               // writes 4 bytes at element 2
     $counter@Value: 5
@@ -174,38 +185,38 @@ private methode ShowPointers(_, base, temp, work, counter, slot, item, admin){
     $work@Read: int32 $pTemp[2]          // the width word stands on the value side when reading
     prepare $pTemp: "  element 2 = ", $base: $work
     call PrintResult(_, base, keep temp, slot, item, admin)
- 
+
     $pTemp: WordTable                    // PrintResult changed the pointer register, load it again
     int32 $pTemp[0]++                    // arithmetic directly in memory
     int32 $pTemp[0] +: 7
     $work: int32 $pTemp[0]               // 8
     prepare $pTemp: "  element 0 = ", $base: $work
     call PrintResult(_, base, keep temp, slot, item, admin)
- 
+
     // prepare with a pointer position hands over the VALUE (since 1.38), a width word is allowed
     $pTemp: WordTable
     prepare int32 $pTemp[2]
     call PrintNumber(_, base, item, admin)      // 70000
 }
- 
+
 // ── 4. bit arrays, enums, flags ───────────────────────────────────────────
- 
+
 // ShowBits - bit arrays, an enum as a readable index, and flag containers.
 private methode ShowBits(_, base, temp, work, index, slot, item, admin){
     prepare $pBase: "4. Bit arrays, enums, flags"
     call PrintTitle(_, base, item, admin)
- 
+
     SieveBits[7]: 1                      // bit1: 8 elements per byte
     Nibbles[3]: 9                        // bit4: 2 elements per byte
     $index@NibbleNumber: 3
     $work@NibbleValue: Nibbles[$index]
     prepare $pTemp: "  Nibbles[3] = ", $base: $work
     call PrintResult(_, base, keep temp, slot, item, admin)
- 
+
     $work: Color.Yellow                  // an enum field is a number: 8
     prepare $pTemp: "  Color.Yellow = ", $base: $work
     call PrintResult(_, base, keep temp, slot, item, admin)
- 
+
     Option.safe: true                    // set one bit (true/false or 1/0)
     Option.debug: 1
     if (Option.safe){
@@ -221,9 +232,9 @@ private methode ShowBits(_, base, temp, work, index, slot, item, admin){
     }
     Option: false                        // clear the whole flag container
 }
- 
+
 // ── 5. methods, register lists, carry result ──────────────────────────────
- 
+
 // SafeDivide - divide $base by $temp.
 // in:  $base = dividend, $temp = divisor
 // out: $base = quotient, $counter = remainder; carry = success, no carry = divisor was 0
@@ -237,16 +248,32 @@ private methode SafeDivide(_, focus base, keep temp, focus counter){
     $base /: $temp
     set_carry
     return
- 
+
     ->DivideByZero
     unset_carry
 }
- 
+
+// Describe - print a text, a width and a number separated by blanks, then a newline.
+// Three inputs: the prepare line above the methode names them, every caller fills them in this order.
+prepare $pTemp@Text, $work@Width, $counter@Number
+private methode Describe(_, base, keep temp, keep work, keep counter, item, admin){
+    prepare $base: $temp
+    call Basic.Print(keep base, item, admin)
+    prepare $base: $work
+    call Basic.PrintInt(keep base, item, admin)
+    prepare $base: 32
+    call Basic.PrintChar(keep base, item, admin)
+    prepare $base: $counter
+    call Basic.PrintInt(keep base, item, admin)
+    prepare $base: 10
+    call Basic.PrintChar(keep base, item, admin)
+}
+
 // ShowMethods - call a method with prepare and test the carry result in two ways.
 private methode ShowMethods(_, base, temp, work, counter, slot, item, admin){
     prepare $pBase: "5. Methods, register lists, carry"
     call PrintTitle(_, base, item, admin)
- 
+
     prepare $base: 47, $temp: 5          // assignment and hand-over in one line
     call SafeDivide(_, focus base, keep temp, focus counter)
     if_flag carry{
@@ -259,26 +286,39 @@ private methode ShowMethods(_, base, temp, work, counter, slot, item, admin){
         prepare $pBase: "  division failed"
         call PrintTitle(_, base, item, admin)
     }
- 
+
+    // prepare in front of a call: ordinary statements may stand before it. Calculate first, hand over
+    // afterwards; one prepare line can mix a text, a number and a labelled register (declaration order).
+    $counter@Result: 41
+    $counter++                                           // 42: a normal statement in front of the prepare
+    prepare "  text, number, @Result = ", 10, @Result    // $pTemp, $work, $counter (same register: no code)
+    call Describe(_, base, keep temp, keep work, keep counter, item, admin)
+
+    $base@Number: 6
+    $base *: 7
+    prepare $base                                        // the value already in $base is handed over
+    call PrintNumber(_, base, item, admin)               // 42
+    $base: 10 prepare $base call PrintNumber(_, base, item, admin)    // statement and prepare on one line
+
     prepare $base: 9, $temp: 0
     call SafeDivide(_, focus base, keep temp, focus counter)
     goto_flag not_carry DivisionFailed   // the jump form: good for an error exit
     prepare $pBase: "  unexpected: division worked"
     call PrintTitle(_, base, item, admin)
     return
- 
+
     ->DivisionFailed
     prepare $pBase: "  9 / 0 is refused (carry not set)"
     call PrintTitle(_, base, item, admin)
 }
- 
+
 // ── 6. control flow ───────────────────────────────────────────────────────
- 
+
 // ShowControlFlow - loop, if/else, and/or, continue and leaving a loop early.
 private methode ShowControlFlow(_, base, temp, work, index, counter, slot, item, admin){
     prepare $pBase: "6. Control flow"
     call PrintTitle(_, base, item, admin)
- 
+
     // a while loop with a condition that combines tests with and / or
     $counter@EvenSum: 0
     $index@Number: 0
@@ -294,7 +334,7 @@ private methode ShowControlFlow(_, base, temp, work, index, counter, slot, item,
     }
     prepare $pTemp: "  even numbers 2..10 without 8, sum = ", $base: $counter
     call PrintResult(_, base, keep temp, slot, item, admin)
- 
+
     // leave a loop early: there is no break, jump to a label behind the loop
     $index: 0
     loop ($index < 1000){
@@ -306,98 +346,146 @@ private methode ShowControlFlow(_, base, temp, work, index, counter, slot, item,
     ->SquareFound
     prepare $pTemp: "  first number whose square is above 200 = ", $base: $index
     call PrintResult(_, base, keep temp, slot, item, admin)
- 
+
     // compare and jump: goto_true / goto_false
     $work: 7
     compare ($work > 5) goto_false SmallNumber
     prepare $pBase: "  7 is greater than 5"
     call PrintTitle(_, base, item, admin)
     return
- 
+
     ->SmallNumber
     prepare $pBase: "  7 is not greater than 5"
     call PrintTitle(_, base, item, admin)
 }
- 
-// ── 7. signed numbers and the value form ──────────────────────────────────
- 
+
+// ── 7. state machine: labels and goto ────────────────────────────────────
+
+// ShowStateMachine - read the numbers out of a text in ONE pass, without a stack and without nested
+// methods. The state is the place in the code (a label), the data are a few registers:
+//   $index position in the text, $work the number being read, $counter how many numbers, $value the sum.
+// States: Outside (between numbers) and InNumber (inside a number). Each state reads one character
+// and decides with compare + goto where to go next: this is how a parser or interpreter looks in ibyt.
+private methode ShowStateMachine(_, base, temp, work, index, counter, slot, value, item, admin){
+    prepare $pBase: "7. State machine: labels and goto"
+    call PrintTitle(_, base, item, admin)
+
+    $pTemp@Text: StateText
+    $index@Position: 0
+    $counter@NumberCount: 0
+    $value@Sum: 0
+
+    ->Outside
+    $base: $pTemp[$index]
+    $index++
+    compare($base = 0) goto_true Finished        // end of the text
+    compare($base < 48) goto_true Outside         // not a digit: stay outside
+    compare($base > 57) goto_true Outside
+    $work@Number: $base                           // first digit: start a number
+    $work -: 48
+
+    ->InNumber
+    $base: $pTemp[$index]
+    $index++
+    compare($base < 48) goto_true NumberEnded     // not a digit: the number is complete
+    compare($base > 57) goto_true NumberEnded
+    $work *: 10
+    $base -: 48
+    $work +: $base
+    goto InNumber
+
+    ->NumberEnded
+    $counter++
+    $value +: $work
+    compare($base = 0) goto_true Finished         // the text ended right behind the number
+    goto Outside
+
+    ->Finished
+    prepare $pTemp: "  numbers found = ", $base: $counter
+    call PrintResult(_, base, keep temp, slot, item, admin)
+    prepare $pTemp: "  sum of the numbers = ", $base: $value
+    call PrintResult(_, base, keep temp, slot, item, admin)
+}
+
+// ── 8. signed numbers and the value form ──────────────────────────────────
+
 // ShowSigned - sign-correct comparison, division, shift, and the value form (if as a value).
 private methode ShowSigned(_, base, temp, work, index, counter, slot, item, admin){
-    prepare $pBase: "7. Signed numbers and the value form"
+    prepare $pBase: "8. Signed numbers and the value form"
     call PrintTitle(_, base, item, admin)
- 
+
     $work@Negative: -15
     compare (signed $work < 0) goto_true IsNegative     // without signed this is never true
     prepare $pBase: "  not negative"
     call PrintTitle(_, base, item, admin)
     return
- 
+
     ->IsNegative
     $counter@Quotient: $work
     signed $counter /: 4                // -3 (idiv); without signed the division is unsigned
     prepare $pTemp: "  -15 / 4 = ", $base: $counter
     call PrintResult(_, base, keep temp, slot, item, admin)
- 
+
     $counter: signed $work >> 1         // arithmetic shift right keeps the sign: -8
     prepare $pTemp: "  -15 >> 1 = ", $base: $counter
     call PrintResult(_, base, keep temp, slot, item, admin)
- 
+
     // value form: choose a value without a jump (cmov)
     $index@Selector: 3
     prepare $pTemp: "  value form = ", $base: if ($index = 3) 30 else 40
     call PrintResult(_, base, keep temp, slot, item, admin)
 }
- 
-// ── 8. aliases, inline code block, asm methode ────────────────────────────
- 
+
+// ── 9. aliases, inline code block, asm methode ────────────────────────────
+
 // Doubler - code block: the code is inserted where inline is written (no call, no return).
 // It is checked like a method: its list must name every register it uses.
 codeblock Doubler(focus work){          // since 1.36 a code block has a register list like a method
     $work *: 2
     end
 }
- 
+
 // TimesThree - a method written in assembler (nasm syntax). Its register list is not checked
 // against the body, so write it carefully: base is changed, nothing else.
 public asm methode TimesThree(focus base){
     lea r14, [r14+r14*2]
     ret
 }
- 
+
 // AddAliased - alias names: declare a label once, then @Name alone means the register.
 prepare $base@Left, $temp@Right
 private methode AddAliased(_, focus base, keep temp){
     @Left +: @Right
 }
- 
+
 // ShowReuse - alias, inline and asm.
 private methode ShowReuse(_, base, temp, work, slot, item, admin){
-    prepare $pBase: "8. Alias, inline, asm"
+    prepare $pBase: "9. Alias, inline, asm"
     call PrintTitle(_, base, item, admin)
- 
+
     $work@Amount: 21
     inline Doubler(focus work)           // the list at inline must match the declaration (or write Doubler(=))
     prepare $pTemp: "  inline Doubler = ", $base: $work
     call PrintResult(_, base, keep temp, slot, item, admin)
- 
+
     $base@Value: 14
     call TimesThree(focus base)
     prepare $pTemp: "  asm TimesThree = ", $base: $base
     call PrintResult(_, base, keep temp, slot, item, admin)
- 
+
     prepare $base: 30, $temp: 12
     call AddAliased(_, focus base, keep temp)
     prepare $pTemp: "  alias add = ", $base: $base
     call PrintResult(_, base, keep temp, slot, item, admin)
 }
- 
-// ── 9. lanes and floating point ───────────────────────────────────────────
- 
+
+// ── 10. lanes and floating point ───────────────────────────────────────────
+
 // ShowLanes - a register as a small array of lanes (SIMD), and float arithmetic in xmm registers.
 private methode ShowLanes(_, base, temp, work, index, counter, slot, xmm10, xmm11, item, admin){
-    prepare $pBase: "9. Lanes and float"
+    prepare $pBase: "10. Lanes and float"
     call PrintTitle(_, base, item, admin)
- 
+
     $work: 0
     byte $work                           // rbx as 8 lanes of 8 bits (does not clear the register)
     $work[0]: 1
@@ -407,7 +495,7 @@ private methode ShowLanes(_, base, temp, work, index, counter, slot, xmm10, xmm1
     $counter@LaneValue: $work[$index]
     prepare $pTemp: "  lane 3 = ", $base: $counter
     call PrintResult(_, base, keep temp, slot, item, admin)
- 
+
     int32 $xmm10                         // 4 lanes of 32 bits in an xmm register
     int32 $xmm11
     $xmm10[0]: 5
@@ -418,7 +506,7 @@ private methode ShowLanes(_, base, temp, work, index, counter, slot, xmm10, xmm1
     $counter: $xmm10[1]
     prepare $pTemp: "  xmm lane 1 = ", $base: $counter
     call PrintResult(_, base, keep temp, slot, item, admin)
- 
+
     float32 $xmm10                       // the same register as 4 floats
     float32 $xmm11
     $xmm10: FloatValues[0]
@@ -429,14 +517,14 @@ private methode ShowLanes(_, base, temp, work, index, counter, slot, xmm10, xmm1
     prepare $pTemp: "  float bit pattern of 11.25 = ", $base: FloatResult.Bits
     call PrintResult(_, base, keep temp, slot, item, admin)
 }
- 
-// ── 10. heap and library calls ────────────────────────────────────────────
- 
+
+// ── 11. heap and library calls ────────────────────────────────────────────
+
 // ShowHeapAndLibrary - heap memory from the kernel, and calls into the String and Basic libraries.
 private methode ShowHeapAndLibrary(_, base, temp, work, counter, slot, value, item, admin){
-    prepare $pBase: "10. Heap and library"
+    prepare $pBase: "11. Heap and library"
     call PrintTitle(_, base, item, admin)
- 
+
     heap byte Block[100]                 // memory from the kernel, carry = success
     goto_flag not_carry HeapFailed
     Block[0]: 50
@@ -446,67 +534,110 @@ private methode ShowHeapAndLibrary(_, base, temp, work, counter, slot, value, it
     prepare $pTemp: "  heap Block[1] = ", $base: $work
     call PrintResult(_, base, keep temp, slot, item, admin)
     free Block[100]                      // same size as in heap
- 
+
     // String library: copy a text, the length comes back in $counter
     prepare $pBase: TextBuffer, $pTemp: "ibyt-text"
     call String.StrCopy(keep base, keep temp, focus counter, item, admin)
     prepare $pTemp: "  StrCopy length = ", $base: $counter
     call PrintResult(_, base, keep temp, slot, item, admin)
- 
+
     prepare $pBase: TextBuffer, $pTemp: "ibyt-text"
     call String.StrEqual(keep base, keep temp, focus counter, item)
     if_flag carry{
         prepare $pBase: "  texts are equal"
         call PrintTitle(_, base, item, admin)
     }
- 
+
     // number to text and back
     prepare $pBase: TextBuffer, $value: -45
     call Basic.ItoA(_@Length, keep base, keep value, item, admin)
     prepare $pBase: TextBuffer
     call PrintTitle(_, base, item, admin)
     return
- 
+
     ->HeapFailed
     prepare $pBase: "  heap allocation failed"
     call PrintTitle(_, base, item, admin)
 }
- 
-// ── 11. register mapping with change_to, and inline for a method ──────────
- 
+
+// ── 12. register mapping with change_to, and inline for a method ──────────
+
 // Mix - add $work to $base, then double it.
 prepare $base@Number, $work@Offset
 private methode Mix(_, focus base, keep work){
     $base +: $work
     $base *: 2
 }
- 
+
+// AddThree and Twice - two stages of a register line: each reads $base and writes $counter.
+prepare $base@Number
+private methode AddThree(_, keep base, focus counter){
+    $counter: $base
+    $counter +: 3
+}
+
+prepare $base@Number
+private methode Twice(_, keep base, focus counter){
+    $counter: $base
+    $counter *: 2
+}
+
 // ShowMapping - change_to makes the compiler work with a copy of the method in your registers
 // (no mov between the stages); inline puts any method into the code, not only a code block (1.37).
 private methode ShowMapping(_, base, temp, work, index, counter, slot, item, admin){
-    prepare $pBase: "11. change_to and inline of a method"
+    prepare $pBase: "12. change_to and inline of a method"
     call PrintTitle(_, base, item, admin)
- 
+
     prepare $index: 10, $counter: 4              // the prepare line names the NEW registers
     call Mix(_, focus base change_to index, keep work change_to counter)
     prepare $pTemp: "  Mix in index and counter = ", $base: $index
     call PrintResult(_, base, keep temp, slot, item, admin)
- 
+
     prepare $base: 10, $work: 4
     inline Mix(_, focus base, keep work)         // the body is inserted here, no call and no return
     prepare $pTemp: "  inline Mix = ", $base
     call PrintResult(_, base, keep temp, slot, item, admin)
+
+    // closing the line in a loop: the last stage writes into the register the first stage reads
+    // (index -> work -> index), so the loop body needs no copy between the stages. Each round: x = (x + 3) * 2
+    $index@Value: 1
+    $counter@Round: 0
+    loop ($counter < 3){
+        prepare $index
+        call AddThree(_, keep base change_to index, focus counter change_to work)
+        prepare $work
+        call Twice(_, keep base change_to work, focus counter change_to index)
+        $counter++
+    }
+    prepare $pTemp: "  three rounds of (x + 3) * 2 from 1 = ", $base: $index
+    call PrintResult(_, base, keep temp, slot, item, admin)
 }
- 
-// ── 12. files, command line, int64 array ─────────────────────────────────
- 
+
+// ── 13. element chains ────────────────────────────────────────────────────
+
+// ShowElements - a chain of library elements; the compiler wires the registers and writes ordinary
+// prepare and call statements on the same line (see MyProgram.asm). Needs the .ele imports above.
+private methode ShowElements(_, base, temp, work, index, counter, slot, item, admin){
+    prepare $pBase: "13. Element chains"
+    call PrintTitle(_, base, item, admin)
+
+    prepare VERSION_TEXT                         // a text define stands directly in prepare
+    call PrintTitle(_, base, item, admin)
+    element "  length of the text: " | Console.Print | String.GetLength | Console.PrintInt
+    element 10 | Console.PrintChar
+    element 7 | Number.Mul 3 | Console.PrintInt
+    element 10 | Console.PrintChar
+}
+
+// ── 14. files, command line, int64 array ─────────────────────────────────
+
 // ShowFiles - an int64 array with a register index, then the file pipeline of a small tool:
 // create a file, write a text, close it, read it back, delete it; at the end the command line.
 // Every Sys call has its own prepare line (see library/Sys.md or ibytCompiler --help Sys.Open).
 private methode ShowFiles(_, base, temp, work, index, counter, slot, item, admin){
-    prepare $pBase: "12. Files, command line, int64 array"
+    prepare $pBase: "14. Files, command line, int64 array"
     call PrintTitle(_, base, item, admin)
- 
+
     // int64 array: the index stands in a register, the element is loaded into a register first
     $index@ElementNumber: 0
     loop ($index < 8){
@@ -519,22 +650,22 @@ private methode ShowFiles(_, base, temp, work, index, counter, slot, item, admin
     $work: Squares[$index]
     prepare $pTemp: "  Squares[5] = ", $base: $work
     call PrintResult(_, base, keep temp, slot, item, admin)
- 
+
     // create "showcase.tmp": flags 577 = write only + create + truncate, rights 420 = 0644.
     // The path goes into the hidden register rdi, that is $admin: write $pAdmin (address), not $admin.
     prepare 577, 420, $pAdmin: "showcase.tmp"
     call Sys.Open(_, focus counter)
     goto_flag not_carry FileFailed
     FileState.Fd: $counter               // a register would not survive the next calls
- 
+
     $base: FileState.Fd
     prepare $base, $pTemp: "ibyt file text", $work: 14
     call Sys.WriteFull(_, base, temp, work, index, counter)
     goto_flag not_carry FileFailed
- 
+
     prepare FileState.Fd                 // Close takes the file number in rdi (= $admin): the one value of its prepare line
     call Sys.Close(_, focus counter)
- 
+
     // read the whole file back: path in $base, buffer in $pTemp, size in $work (at most size - 1 bytes are read)
     prepare $pBase: "showcase.tmp", $pTemp: FileBuffer, $work: 64
     call Sys.ReadFile(_, base, temp, work, focus counter)
@@ -543,10 +674,10 @@ private methode ShowFiles(_, base, temp, work, index, counter, slot, item, admin
     call PrintResult(_, base, keep temp, slot, item, admin)
     prepare $pBase: FileBuffer
     call PrintTitle(_, base, item, admin)
- 
+
     prepare $pAdmin: "showcase.tmp"
     call Sys.Unlink(_, focus counter)
- 
+
     // command line: Load once, then Get(index): index 0 is the program name, 1 the first argument
     // (0 comes back when there is no such argument). Load changes slot, so do not keep a pointer in $pSlot before it.
     call Args.Load(_, base, temp, work, index, counter, slot)
@@ -556,19 +687,19 @@ private methode ShowFiles(_, base, temp, work, index, counter, slot, item, admin
     prepare $pBase: "  first argument given"
     call PrintTitle(_, base, item, admin)
     return
- 
+
     ->NoArgument
     prepare $pBase: "  no argument given"
     call PrintTitle(_, base, item, admin)
     return
- 
+
     ->FileFailed
     prepare $pBase: "  file access failed"
     call PrintTitle(_, base, item, admin)
 }
- 
+
 // ── program start ─────────────────────────────────────────────────────────
- 
+
 Start{
     call ShowArithmetic(_, base, temp, work, index, counter, slot, item, admin)
     call ShowContainers(_, base, temp, work, index, counter, slot, item, admin)
@@ -576,15 +707,17 @@ Start{
     call ShowBits(_, base, temp, work, index, slot, item, admin)
     call ShowMethods(_, base, temp, work, counter, slot, item, admin)
     call ShowControlFlow(_, base, temp, work, index, counter, slot, item, admin)
+    call ShowStateMachine(_, base, temp, work, index, counter, slot, value, item, admin)
     call ShowSigned(_, base, temp, work, index, counter, slot, item, admin)
     call ShowReuse(_, base, temp, work, slot, item, admin)
     call ShowLanes(_, base, temp, work, index, counter, slot, xmm10, xmm11, item, admin)
     call ShowHeapAndLibrary(_, base, temp, work, counter, slot, value, item, admin)
     call ShowMapping(_, base, temp, work, index, counter, slot, item, admin)
-        call ShowFiles(_, base, temp, work, index, counter, slot, item, admin)
+    call ShowElements(_, base, temp, work, index, counter, slot, item, admin)
+    call ShowFiles(_, base, temp, work, index, counter, slot, item, admin)
 }
- 
-// ── expected output ───────────────────────────────────────────────────────
+
+// ── expected output (run without an argument) ─────────────────────────────
 // 1. Registers and arithmetic
 //   40 + 2, * 2, / 4 = 21
 //   bit operators = 48
@@ -595,6 +728,7 @@ Start{
 //   signed load = -5
 //   Greeting[1] = 101
 //   Small + Mode + Enabled = 305
+// ibyt
 //   Wide.Big = 123456789012
 // 3. Pointers and width
 //   element 2 = 70000
@@ -608,35 +742,44 @@ Start{
 // 5. Methods, register lists, carry
 //   47 / 5 quotient = 9
 //   47 / 5 remainder = 2
+//   text, number, @Result = 10 42
+// 42
+// 10
 //   9 / 0 is refused (carry not set)
 // 6. Control flow
 //   even numbers 2..10 without 8, sum = 22
 //   first number whose square is above 200 = 15
 //   7 is greater than 5
-// 7. Signed numbers and the value form
+// 7. State machine: labels and goto
+//   numbers found = 3
+//   sum of the numbers = 49
+// 8. Signed numbers and the value form
 //   -15 / 4 = -3
 //   -15 >> 1 = -8
 //   value form = 30
-// 8. Alias, inline, asm
+// 9. Alias, inline, asm
 //   inline Doubler = 42
 //   asm TimesThree = 42
 //   alias add = 42
-// 9. Lanes and float
+// 10. Lanes and float
 //   lane 3 = 44
 //   xmm lane 1 = 26
 //   float bit pattern of 11.25 = 1093926912
-// 10. Heap and library
+// 11. Heap and library
 //   heap Block[1] = 7
 //   StrCopy length = 9
 //   texts are equal
 // -45
-// 11. change_to and inline of a method
+// 12. change_to and inline of a method
 //   Mix in index and counter = 28
 //   inline Mix = 28
-// 12. Files, command line, int64 array
+//   three rounds of (x + 3) * 2 from 1 = 50
+// 13. Element chains
+// ibyt 1.40
+//   length of the text: 22
+// 21
+// 14. Files, command line, int64 array
 //   Squares[5] = 25
 //   bytes read = 14
 // ibyt file text
 //   no argument given
- 
-
