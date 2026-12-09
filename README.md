@@ -30,10 +30,7 @@ ibyt is new and not part of any model's training data. Please read the reference
 - [AI-Reference-Manual.md](https://github.com/AlexanderIbyt/ibyt/AI-Reference-Manual.md): the complete syntax and rules in one file
 - [llms.txt](https://github.com/AlexanderIbyt/ibyt/llms.txt): short guide with the important links
 
-## Examples
 
-- [Hello World](https://github.com/AlexanderIbyt/ibyt/examples/hello/Main.ibyt)
-- [Terminal Tetris](https://github.com/AlexanderIbyt/ibyt/examples/ibytTetris/Main.ibyt)
 
 ## More from the same project
 
