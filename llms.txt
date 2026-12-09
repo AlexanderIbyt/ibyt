@@ -5,20 +5,23 @@
 ibyt is not C. It uses registers with names ($base, $work, ...) instead of local variables, `prepare` and `call` for method calls, and containers for state. Read the reference before writing code.
 
 ## Start here
-- [AI reference: syntax and rules](https://github.com/AlexanderIbyt/ibyt/AI-Reference-Manual.md): the complete rules in one file
-- [Showcase] (https://github.com/AlexanderIbyt/ibyt/Showcase.txt)
-- [Quick Start](https://github.com/AlexanderIbyt/ibyt/docs/quickstart.md): eight levels, from Hello World on
-- [Library](https://github.com/AlexanderIbyt/ibyt/library.md): modules and their methods
+
+- [AI reference: syntax and rules](https://raw.githubusercontent.com/AlexanderIbyt/ibyt/main/AI-Reference-Manual.md): the complete rules in one file
+- [Showcase](https://raw.githubusercontent.com/AlexanderIbyt/ibyt/main/Showcase.txt): one complete program that uses every language feature once
+- [Quick Start](https://raw.githubusercontent.com/AlexanderIbyt/ibyt/main/docs/quickstart.md): eight levels, from Hello World on
+- [Library reference](https://raw.githubusercontent.com/AlexanderIbyt/ibyt/main/library.md): modules and their methods
 
 ## Examples
-- [Hello World](https://github.com/AlexanderIbyt/ibyt/examples/snake/Main.ibyt)
-- [BareMetal Tetris](https://github.com/AlexanderIbyt/ibyt/examples/tetrisBM/Main.ibyt)
-- [Linux Terminal Snake](https://github.com/AlexanderIbyt/ibyt/examples/helloworld/Main.ibyt)
 
+- [Hello World](https://raw.githubusercontent.com/AlexanderIbyt/ibyt/main/examples/helloworld/Main.ibyt)
+- [Linux Terminal Snake](https://raw.githubusercontent.com/AlexanderIbyt/ibyt/main/examples/snake/Main.ibyt)
+- [BareMetal Tetris](https://raw.githubusercontent.com/AlexanderIbyt/ibyt/main/examples/tetrisBM/Main.ibyt)
 
 ## Related repositories
+
 - [ibytWriter](https://github.com/AlexanderIbyt/ibytWriter): write a boot image to a USB stick
 - [ibyt-vscode](https://github.com/AlexanderIbyt/ibyt-vscode): VS Code syntax support
 
 ## Optional
+
 - [Compiler source](https://github.com/AlexanderIbyt/ibytCompiler): the self-hosting compiler
