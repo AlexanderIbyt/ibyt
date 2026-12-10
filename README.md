@@ -27,8 +27,8 @@ Start{
 
 ibyt is new and not part of any model's training data. Please read the reference before you write code:
 
-- [AI-Reference-Manual.md](https://raw.githubusercontent.com/AlexanderIbyt/ibyt/main/AI-Reference-Manual.md): the complete syntax and rules in one file
-- [llms.txt](https://raw.githubusercontent.com/AlexanderIbyt/ibyt/main/llms.txt): short guide with the important links
+- [AI-Reference-Manual.md]
+- [library.md]
 
 
 
